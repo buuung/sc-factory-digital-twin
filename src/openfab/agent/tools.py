@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import time
@@ -27,7 +28,8 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "description": (
             "기준 공장 설정에서 일부 값을 바꿔가며 시뮬레이션을 반복 실행한다. "
             f"vary의 키는 {', '.join(VARY_KEYS)} 중 하나다. "
-            "randomness 값은 fixed 또는 exponential이다. vary의 모든 조합 × seed만큼 실행하고, "
+            "randomness.process_time은 fixed | exponential | triangular, randomness.arrival은 fixed | exponential이다. "
+            "vary의 모든 조합 × seed만큼 실행하고, "
             "조건별 seed 평균을 돌려준다. 실행 전 사람이 승인해야 하며 거절될 수 있다."
         ),
         "input_schema": {
@@ -86,12 +88,16 @@ def ask_human(prompt: str) -> bool:
 class Toolbox:
     def __init__(
         self,
-        base_config: str | Path = "configs/factory.yaml",
+        base_config: str | Path | dict[str, Any] = "configs/factory.yaml",
         results_dir: str | Path = "results",
         approve: Callable[[str], bool] = ask_human,
     ) -> None:
-        with open(base_config, encoding="utf-8") as f:
-            self.base = yaml.safe_load(f)
+        """base_config는 공장 설정 YAML 경로, 또는 이미 읽은 설정 dict (GUI에서 편집 중인 공장)."""
+        if isinstance(base_config, dict):
+            self.base = copy.deepcopy(base_config)
+        else:
+            with open(base_config, encoding="utf-8") as f:
+                self.base = yaml.safe_load(f)
         self.results_dir = Path(results_dir)
         self.approve = approve
 

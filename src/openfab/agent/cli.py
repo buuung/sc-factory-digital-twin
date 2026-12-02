@@ -4,6 +4,8 @@
     python -m openfab.agent eval                    # eval/questions.yaml 전체를 풀리고 채점
     python -m openfab.agent eval --only q01 q02     # 일부 문제만
 
+API 키는 저장소 폴더의 .env에 적어 두면 자동으로 읽는다 (.env.example 참고, git에 올라가지 않음).
+
 실험 전에는 항상 "실행할까요? [y/N]"을 묻는다. eval에서 --auto-approve를 주면 묻지 않고
 승인하되, 어떤 실험을 요청했는지는 agent_log.jsonl과 report.json에 그대로 남는다.
 """
@@ -16,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from openfab.agent.env import load_env_file
 from openfab.agent.grading import PASS_RATIO, load_questions, run_eval
 from openfab.agent.loop import claude_model, run_agent
 from openfab.agent.tools import Toolbox, ask_human
@@ -25,6 +28,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="OpenFab AI Agent")
     parser.add_argument("--base", default="configs/factory.yaml", help="기준 공장 설정")
     parser.add_argument("--model", help="모델 ID (기본: 환경변수 OPENFAB_AGENT_MODEL 또는 claude-opus-5-5)")
+    parser.add_argument("--env-file", default=".env", help="API 키 등을 읽을 파일 (기본: .env, 없으면 건너뜀)")
     commands = parser.add_subparsers(dest="command", required=True)
 
     ask = commands.add_parser("ask", help="질문 하나에 답하게 한다")
@@ -38,6 +42,9 @@ def main(argv: list[str] | None = None) -> None:
     evaluate.add_argument("--auto-approve", action="store_true", help="실험 승인을 묻지 않는다 (기록은 남는다)")
 
     args = parser.parse_args(argv)
+    loaded = load_env_file(args.env_file)
+    if loaded:
+        print(f"{args.env_file}에서 읽음: {', '.join(loaded)}")  # 이름만 출력하고 값은 출력하지 않는다
     with open(args.base, encoding="utf-8") as f:
         base = yaml.safe_load(f)
     model = claude_model(base, args.model)

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFab</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <main class="work">
+    <header class="head">
+      <div class="head-title">
+        <span class="brand">OpenFab</span>
+        <h1>공장 배치</h1>
+      </div>
+      <div class="head-tools">
+        <label class="inline">설정
+          <select id="preset-select"></select>
+        </label>
+        <button id="btn-load" type="button" class="link">열기</button>
+        <input id="save-name" placeholder="저장할 이름(영문)" aria-label="저장할 이름" size="14">
+        <button id="btn-save" type="button" class="link">저장</button>
+      </div>
+    </header>
+    <p id="validity" class="status" role="status"></p>
+
+    <!-- 공정 흐름 -->
+    <section class="block flow-block" aria-labelledby="flow-title">
+      <div class="block-head">
+        <h2 id="flow-title">공정 흐름</h2>
+        <p class="caption" id="flow-hint">상자를 끌어서 순서 변경, 눌러서 속성 수정</p>
+      </div>
+      <div id="canvas-wrap" class="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="공정 흐름도"></svg></div>
+      <!-- 공정 속성: 상자를 누르면 그 아래에 뜨는 창 (작업 영역 안에만 떠서 채팅을 가리지 않음) -->
+      <div id="props-pop" class="pop" role="dialog" aria-labelledby="props-title" hidden>
+        <div class="pop-head">
+          <h2 id="props-title">공정 속성</h2>
+          <button id="props-close" type="button" class="plain" aria-label="속성 창 닫기">닫기</button>
+        </div>
+        <div id="props"></div>
+      </div>
+      <p id="release-hint" class="lead"></p>
+
+      <div id="playbar" class="playbar" hidden>
+        <button id="btn-play" type="button" class="icon" aria-label="재생">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path id="play-icon" d="M7 4 L19 12 L7 20 Z"></path></svg>
+        </button>
+        <div class="timeline">
+          <input id="time-slider" type="range" min="0" max="0" step="0.1" value="0" aria-label="재생 시점">
+          <div class="timeline-ends caption"><span>0분</span><span id="time-end">0분</span></div>
+        </div>
+        <span id="time-label" class="label">0분</span>
+        <select id="speed" aria-label="재생 속도">
+          <option value="30">30분/초</option>
+          <option value="90" selected>90분/초</option>
+          <option value="300">300분/초</option>
+        </select>
+      </div>
+      <p id="stale" class="caption stale" hidden>설정이 바뀌어 아래 결과는 이전 설정 기준. 다시 실행 필요.</p>
+    </section>
+
+    <!-- 실행 결과 -->
+    <section id="result-block" class="block" aria-labelledby="result-title" hidden>
+      <h2 id="result-title">실행 결과</h2>
+      <div id="result" class="result"></div>
+    </section>
+
+    <!-- 공정 추가 -->
+    <section class="block" aria-labelledby="add-title">
+      <h2 id="add-title">공정 추가</h2>
+      <div id="palette" class="palette"></div>
+    </section>
+
+    <!-- 선택한 공정과 공장 전체 설정 -->
+    <div class="two">
+      <section class="block" aria-labelledby="release-title">
+        <h2 id="release-title">투입과 무작위</h2>
+        <div class="grid2">
+          <label class="field">Lot 수<input id="f-lots" type="number" min="1" step="1"></label>
+          <label class="field">투입 간격(분)<input id="f-interval" type="number" min="0" step="0.5"></label>
+          <label class="field">처리시간 분포
+            <select id="f-ptdist">
+              <option value="triangular">삼각분포</option>
+              <option value="exponential">지수분포</option>
+              <option value="fixed">고정</option>
+            </select>
+          </label>
+          <label class="field">투입 간격 분포
+            <select id="f-ardist">
+              <option value="fixed">고정</option>
+              <option value="exponential">지수분포</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="inline">seed<input id="f-seed" type="number" value="1" step="1" class="short"></label>
+          <button id="btn-run" type="button" class="primary">시뮬레이션 실행</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 채팅 -->
+  <aside id="chat" class="chat" aria-labelledby="chat-title">
+    <div id="chat-resize-x" class="resize-x" role="separator" aria-orientation="vertical" aria-label="채팅 너비 조절" tabindex="0"></div>
+    <div id="chat-resize-y" class="resize-y" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절" tabindex="0"></div>
+    <div class="chat-head">
+      <h2 id="chat-title">채팅</h2>
+      <span class="caption">이 공장에 질문</span>
+    </div>
+    <div class="chat-model">
+      <label class="inline" for="model-select">모델</label>
+      <select id="model-select"></select>
+    </div>
+    <p id="agent-status" class="caption"></p>
+    <div id="messages" class="messages" aria-live="polite">
+      <div id="chat-intro" class="chat-intro">
+        <p class="lead">질문하는 순간의 공장 설정으로 실험. 실험은 실행 전 승인 필요.</p>
+        <div id="suggestions" class="suggestions">
+          <span class="caption">질문 예시</span>
+        </div>
+      </div>
+    </div>
+    <form id="chat-form" class="chat-form">
+      <label class="field">질문
+        <textarea id="chat-input" rows="2" placeholder="예: 포토를 2대로 늘리면 생산량이 얼마나 늘어나나요?"></textarea>
+      </label>
+      <button id="btn-send" class="primary" type="submit">보내기</button>
+    </form>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

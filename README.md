@@ -77,7 +77,7 @@ flowchart BT
 | 안전장치 | 실험 전에 사람에게 "실행할까요? y/n"을 물음 | 승인 게이트 |
 | 디지털 트윈 | 장비 상태를 3D 장면에 색으로 표시 | OpenUSD (usd-core) |
 
-**하지 않는 것**: 실제 공장 데이터, 실물 장비·센서 연결, 웹 화면, 데이터베이스, 장비 고장 모델. 다음 학기 이후 확장 후보로 둡니다.
+**하지 않는 것**: 실제 공장 데이터, 실물 장비·센서 연결, 인터넷에 공개하는 웹 서비스, 데이터베이스, 장비 고장 모델. 다음 학기 이후 확장 후보로 둡니다.
 
 ## 디렉터리 구조
 
@@ -92,6 +92,7 @@ sc-factory-digital-twin/
 │  ├─ sim/                    # [1] 시뮬레이터: 설정 검증, SimPy 공장, 결과 자료형, 장비 상태 타임라인
 │  ├─ harness/                # [2] 하네스: 조건표 펼치기, 반복 실행, CSV, 그래프, 실행 1회 추적
 │  ├─ agent/                  # [3] AI Agent: 도구 3개, 승인 게이트, 호출 기록, 루프, 자동 채점
+│  ├─ gui/                    # 공장 배치·재생·채팅 화면 (이 컴퓨터에서만 열리는 로컬 웹 화면)
 │  └─ theory.py               # 관계식(이론값): 시뮬레이션 결과와 비교
 ├─ docs/
 │  ├─ formulas.md             # 관계식의 식·출처·가정 정리
@@ -135,6 +136,36 @@ uv run python -m openfab.harness.trace configs/factory.yaml --seed 1 --set proce
 
 `results/trace/trace/`에 사건 기록(`events.csv`), 장비별 상태 구간(`timeline.csv`: 공정, 장비 번호, idle/processing, 시작, 끝, Lot), 띠 그래프(`timeline.png`)가 생깁니다. 시뮬레이터가 남긴 사건(처리 시작·끝)을 시간순으로 따라가며 장비 상태를 되살린 것으로, 디지털 트윈이 장비 색을 칠할 때 이 `timeline.csv`를 읽을 예정입니다.
 
+### 화면 (공장 배치 · 재생 · 채팅)
+
+Packet Tracer처럼 공정을 상자로 배치하고, 시뮬레이션을 재생하고, 그 공장에 대해 AI Agent에게 묻는 화면입니다. 이 컴퓨터에서만 열립니다(`127.0.0.1`).
+
+```bash
+uv sync --extra gui --extra agent
+```
+
+```bash
+uv run python -m openfab.gui
+```
+
+브라우저가 `http://127.0.0.1:8765`로 열립니다. 끌 때는 터미널에서 Ctrl-C를 누릅니다.
+
+| 영역 | 하는 일 |
+| --- | --- |
+| 공정 추가 (왼쪽) | 포토·식각·증착·CMP·검사·직접 정의 공정을 맨 끝에 붙임. 투입 Lot 수·간격, 처리시간·투입 분포 설정 |
+| 공장 배치 (가운데) | 공정 상자를 끌어서 순서 변경, 눌러서 선택. 손계산 처리능력과 병목(빨간 테두리)이 바로 표시됨 |
+| 공정 속성 | 이름, 장비 수, 평균 처리시간, 삼각분포 최소·최빈·최대. 앞/뒤 이동, 삭제 |
+| 실행·재생 | seed를 정해 실행 1회. 시간 막대를 움직이거나 재생하면 장비 칸(처리 중 = 초록)과 공정 앞 대기열 수가 시간에 따라 바뀜 |
+| 실행 결과 | 생산량, 사이클타임, 가동률 최고 공정, 생산량 상한(`limited_by`), 공정별 가동률(시뮬레이션 vs 손계산)·대기 |
+| 이 공장에 묻기 (오른쪽) | 질문하는 순간의 공장 설정으로 Agent가 실험. 실험 계획이 카드로 뜨고 **실행**을 눌러야 돌아감. 답과 그래프, 도구 호출 기록 표시 |
+
+- 위쪽 **불러오기**로 `configs/`의 설정을 열고, **저장**하면 `configs/gui/<이름>.yaml`로 저장됩니다. 저장한 파일은 조건표의 `base`로도 쓸 수 있습니다.
+- 편집 중인 공장은 브라우저에 자동으로 남아서, 화면을 다시 켜도 이어서 작업할 수 있습니다.
+- 채팅은 API 키가 있어야 켜집니다(아래 "AI Agent"의 `.env` 설정). 키가 없어도 배치·실행·재생은 됩니다.
+- 채팅의 **모델** 선택칸에는 `.env`의 `OPENFAB_AGENT_MODEL`(기본값)과 `OPENFAB_AGENT_MODELS`(쉼표로 구분)에 적은 모델이 나옵니다. 게이트웨이가 지원하는 이름만 적습니다.
+- 화면 모양은 팀 디자인 시스템 Beach-Like를 따릅니다. 색·간격·글자 크기는 `src/openfab/gui/static/tokens.css`의 토큰이고, 글꼴(Pretendard, Gravitas One)은 `static/fonts/`에 들어 있어 인터넷 없이도 같은 모양으로 보입니다.
+- 채팅의 실험 결과는 공장 설정마다 `results/gui/<설정 해시>/`에 따로 쌓여, 다른 공장의 결과가 섞이지 않습니다.
+
 ### AI Agent
 
 Claude API의 tool calling을 프레임워크 없이 직접 반복문으로 돌립니다. API 키(`ANTHROPIC_API_KEY`)가 필요하고 호출마다 비용이 듭니다.
@@ -154,13 +185,13 @@ uv run python -m openfab.agent eval
 - `ask`: Agent가 실험을 요청하면 계획(이유, 바꿀 값, 실행 횟수)을 보여주고 "실행할까요? [y/N]"을 묻습니다. 거절하면 실행하지 않고 거절 사실을 Agent에게 알립니다.
 - `eval`: `eval/questions.yaml`의 문제를 하나씩 풀리고 채점합니다. `--only q01 q02`로 일부만, `--auto-approve`로 승인 질문 없이 돌릴 수 있습니다(요청한 실험은 그대로 기록됩니다).
 - 모델은 기본 `claude-opus-5-5`이고 `--model` 또는 환경변수 `OPENFAB_AGENT_MODEL`로 바꿉니다.
-- 학교에서 제공하는 BAZE(FactChat) 게이트웨이 키로도 연결할 수 있습니다. 키는 파일에 적지 말고 터미널 환경변수로만 설정합니다. 모델 이름은 게이트웨이가 지원하는 것을 써야 합니다.
+- 학교에서 제공하는 BAZE(FactChat) 게이트웨이 키로도 연결할 수 있습니다. 키는 저장소 폴더의 `.env` 파일에 한 번 적어 두면 Agent 명령이 실행될 때마다 자동으로 읽습니다. `.env`는 `.gitignore`에 들어 있어 git에 올라가지 않습니다.
 
 ```bash
-export ANTHROPIC_BASE_URL=https://factchat-cloud.mindlogic.ai/v1/gateway/claude
-export ANTHROPIC_API_KEY=<학교에서 발급받은 키>
-export OPENFAB_AGENT_MODEL=claude-opus-5
+cp .env.example .env && chmod 600 .env
 ```
+
+  그다음 편집기로 `.env`를 열어 `ANTHROPIC_API_KEY=` 뒤에 발급받은 키를 붙여넣습니다. 모델 이름(`OPENFAB_AGENT_MODEL`)은 게이트웨이가 지원하는 것을 씁니다. `.env`의 값은 터미널에 이미 설정된 같은 이름의 값보다 우선하며, 다른 파일을 쓰려면 `--env-file 경로`를 줍니다.
 
 채점 기준은 두 가지입니다. 답의 숫자와 해석이 맞는지는 자동으로 보지 않고 명민이 기록을 보고 검증합니다.
 
@@ -203,7 +234,7 @@ vary:                             # 모든 조합 × seed만큼 실행 (3 × 3 �
   release.interval: [24, 20, 15]
 ```
 
-바꿀 수 있는 값: `processes.<공정>.machines`, `processes.<공정>.process_time`, `release.lots`, `release.interval`, `randomness.process_time`, `randomness.arrival`(뒤의 둘은 `fixed` 또는 `exponential`). 알 수 없는 키나 없는 공정 이름은 실행 전에 오류로 알립니다. `name`은 결과 폴더 이름이 되므로 영문·숫자·밑줄·하이픈만 씁니다.
+바꿀 수 있는 값: `processes.<공정>.machines`, `processes.<공정>.process_time`, `release.lots`, `release.interval`, `randomness.process_time`, `randomness.arrival`(`randomness.process_time`은 `fixed`·`exponential`·`triangular`, `randomness.arrival`은 `fixed`·`exponential`). 알 수 없는 키나 없는 공정 이름은 실행 전에 오류로 알립니다. `name`은 결과 폴더 이름이 되므로 영문·숫자·밑줄·하이픈만 씁니다.
 
 ### 측정값
 

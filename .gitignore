@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 .pytest_cache/
 results/
+
+# API 키 등 개인 설정 (절대 올리지 않음)
+.env
+.env.*
+!.env.example
