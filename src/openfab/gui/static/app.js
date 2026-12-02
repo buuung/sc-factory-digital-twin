@@ -205,6 +205,7 @@ function enableDrag(g, name, index) {
     const move = (ev) => {
       dx = (ev.clientX - startX) / scale;
       if (Math.abs(dx) > 4) {
+        $("props-pop").hidden = true;
         g.classList.add("dragging");
         g.setAttribute("transform", `translate(${stationX(index) + dx},${TOP})`);
       }
@@ -274,10 +275,12 @@ function bindGlobals() {
 
 // ---------- 공정 속성 ----------
 function renderProps() {
-  const box = $("props");
+  const box = $("props"), pop = $("props-pop");
   const p = state.selected && findProcess(state.selected);
-  $("props-title").textContent = p ? `${label(p.name)} 공정` : "공정 속성";
-  if (!p) { box.innerHTML = `<p class="caption">공정 흐름에서 상자를 누르면 여기서 수정</p>`; return; }
+  if (!p) { pop.hidden = true; popFor = null; return; }
+  const opening = popFor !== p.name;
+  const focusedId = !opening && pop.contains(document.activeElement) ? document.activeElement.id : null;
+  $("props-title").textContent = `${label(p.name)} 공정`;
   const tr = p.time_range || ["", "", ""];
   const triangular = (state.factory.randomness?.process_time || "exponential") === "triangular";
   box.innerHTML = `
@@ -326,6 +329,36 @@ function renderProps() {
     state.selected = null;
     changed();
   });
+
+  pop.hidden = false;
+  positionPop();
+  popFor = p.name;
+  // 값을 고칠 때마다 다시 그려도 입력하던 칸에 그대로 머물게 하고, 처음 열 때는 첫 칸으로 이동
+  const focusTarget = focusedId ? $(focusedId) : opening ? $("p-machines") : null;
+  if (focusTarget) focusTarget.focus({ preventScroll: true });
+  if (opening) pop.scrollIntoView({ block: "nearest", behavior: "smooth" }); // 창 아래가 화면 밖이면 보이게
+}
+
+let popFor = null; // 속성 창이 열려 있는 공정 이름
+
+// 누른 상자 바로 아래에 창을 둔다. 작업 영역(공정 흐름 구역) 밖으로 나가지 않게 좌우를 맞춰서 채팅을 가리지 않는다
+function positionPop() {
+  const pop = $("props-pop");
+  const node = document.querySelector(`#canvas .station[data-name="${CSS.escape(state.selected || "")}"]`);
+  if (pop.hidden || !node) return;
+  const area = pop.offsetParent.getBoundingClientRect();
+  const rect = node.getBoundingClientRect();
+  const left = Math.max(0, Math.min(rect.left - area.left, area.width - pop.offsetWidth));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${rect.bottom - area.top + 16}px`;
+}
+
+function closePop() {
+  if (!state.selected) return;
+  const name = state.selected;
+  state.selected = null;
+  render();
+  document.querySelector(`#canvas .station[data-name="${CSS.escape(name)}"]`)?.focus();
 }
 
 // ---------- 시뮬레이션과 재생 ----------
@@ -616,6 +649,68 @@ function renderSuggestions() {
   }
 }
 
+// ---------- 채팅 크기 조절 ----------
+// 왼쪽 끝을 끌면 너비, 아래 끝을 끌면 높이가 바뀐다. 화살표 키로도 조절, 두 번 누르면 원래 크기
+const CHAT_W = "openfab.chat.w", CHAT_H = "openfab.chat.h";
+const chatLimits = {
+  w: () => [320, Math.max(320, Math.min(760, window.innerWidth - 480))],
+  h: () => [480, Math.max(480, window.innerHeight - 96)], // 480px 아래로 줄이면 입력창이 상자 밖으로 밀림
+};
+const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, v));
+
+function setChatSize(kind, value) {
+  const chat = $("chat");
+  const prop = kind === "w" ? "--chat-w" : "--chat-h";
+  if (value === null) {
+    chat.style.removeProperty(prop);
+    store.set(kind === "w" ? CHAT_W : CHAT_H, "");
+    return;
+  }
+  const v = Math.round(clamp(value, chatLimits[kind]()));
+  chat.style.setProperty(prop, `${v}px`);
+  store.set(kind === "w" ? CHAT_W : CHAT_H, String(v));
+  positionPop();
+}
+
+function bindChatResize() {
+  for (const [id, kind] of [["chat-resize-x", "w"], ["chat-resize-y", "h"]]) {
+    const handle = $(id);
+    handle.addEventListener("pointerdown", (down) => {
+      if (down.button !== 0) return;
+      down.preventDefault();
+      const rect = $("chat").getBoundingClientRect();
+      const start = kind === "w" ? rect.width : rect.height;
+      const origin = kind === "w" ? down.clientX : down.clientY;
+      handle.setPointerCapture(down.pointerId);
+      document.body.classList.add("resizing");
+      const move = (ev) => {
+        const delta = (kind === "w" ? ev.clientX : ev.clientY) - origin;
+        setChatSize(kind, kind === "w" ? start - delta : start + delta); // 왼쪽으로 끌면 넓어짐
+      };
+      const up = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", up);
+        document.body.classList.remove("resizing");
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up);
+    });
+    handle.addEventListener("dblclick", () => setChatSize(kind, null));
+    handle.addEventListener("keydown", (e) => {
+      const rect = $("chat").getBoundingClientRect();
+      const step = e.shiftKey ? 96 : 24;
+      const map = kind === "w"
+        ? { ArrowLeft: rect.width + step, ArrowRight: rect.width - step }
+        : { ArrowDown: rect.height + step, ArrowUp: rect.height - step };
+      if (e.key in map) { e.preventDefault(); setChatSize(kind, map[e.key]); }
+      if (e.key === "Home") { e.preventDefault(); setChatSize(kind, null); }
+    });
+  }
+  const w = parseInt(store.get(CHAT_W) || "", 10), h = parseInt(store.get(CHAT_H) || "", 10);
+  if (w) setChatSize("w", w);
+  if (h) setChatSize("h", h);
+}
+
 // ---------- 불러오기, 저장 ----------
 async function loadPresets(selectName) {
   const names = await api("/api/presets");
@@ -659,6 +754,15 @@ async function init() {
   $("btn-load").addEventListener("click", () => openPreset($("preset-select").value));
   $("btn-save").addEventListener("click", savePreset);
   $("model-select").addEventListener("change", (e) => store.set(MODEL_KEY, e.target.value));
+  $("props-close").addEventListener("click", closePop);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("props-pop").hidden) closePop(); });
+  document.addEventListener("pointerdown", (e) => {
+    // 창 밖(다른 공정 상자 제외)을 누르면 닫기
+    if (!$("props-pop").hidden && !e.target.closest("#props-pop, #canvas .station")) closePop();
+  });
+  window.addEventListener("resize", positionPop);
+  $("canvas-wrap").addEventListener("scroll", positionPop);
+  bindChatResize();
   $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendQuestion($("chat-input").value); });
   $("chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat-form").requestSubmit(); }

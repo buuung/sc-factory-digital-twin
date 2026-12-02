@@ -28,12 +28,20 @@
     <p id="validity" class="status" role="status"></p>
 
     <!-- 공정 흐름 -->
-    <section class="block" aria-labelledby="flow-title">
+    <section class="block flow-block" aria-labelledby="flow-title">
       <div class="block-head">
         <h2 id="flow-title">공정 흐름</h2>
-        <p class="caption" id="flow-hint">상자를 끌어서 순서 변경, 눌러서 선택</p>
+        <p class="caption" id="flow-hint">상자를 끌어서 순서 변경, 눌러서 속성 수정</p>
       </div>
       <div id="canvas-wrap" class="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="공정 흐름도"></svg></div>
+      <!-- 공정 속성: 상자를 누르면 그 아래에 뜨는 창 (작업 영역 안에만 떠서 채팅을 가리지 않음) -->
+      <div id="props-pop" class="pop" role="dialog" aria-labelledby="props-title" hidden>
+        <div class="pop-head">
+          <h2 id="props-title">공정 속성</h2>
+          <button id="props-close" type="button" class="plain" aria-label="속성 창 닫기">닫기</button>
+        </div>
+        <div id="props"></div>
+      </div>
       <p id="release-hint" class="lead"></p>
 
       <div id="playbar" class="playbar" hidden>
@@ -68,11 +76,6 @@
 
     <!-- 선택한 공정과 공장 전체 설정 -->
     <div class="two">
-      <section class="block" aria-labelledby="props-title">
-        <h2 id="props-title">공정 속성</h2>
-        <div id="props"><p class="caption">공정 흐름에서 상자를 누르면 여기서 수정</p></div>
-      </section>
-
       <section class="block" aria-labelledby="release-title">
         <h2 id="release-title">투입과 무작위</h2>
         <div class="grid2">
@@ -101,15 +104,18 @@
   </main>
 
   <!-- 채팅 -->
-  <aside class="chat" aria-labelledby="chat-title">
+  <aside id="chat" class="chat" aria-labelledby="chat-title">
+    <div id="chat-resize-x" class="resize-x" role="separator" aria-orientation="vertical" aria-label="채팅 너비 조절" tabindex="0"></div>
+    <div id="chat-resize-y" class="resize-y" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절" tabindex="0"></div>
     <div class="chat-head">
       <h2 id="chat-title">채팅</h2>
-      <p class="lead">이 공장에 질문</p>
+      <span class="caption">이 공장에 질문</span>
     </div>
-    <label class="field">모델
+    <div class="chat-model">
+      <label class="inline" for="model-select">모델</label>
       <select id="model-select"></select>
-      <span id="agent-status" class="caption"></span>
-    </label>
+    </div>
+    <p id="agent-status" class="caption"></p>
     <div id="messages" class="messages" aria-live="polite">
       <div id="chat-intro" class="chat-intro">
         <p class="lead">질문하는 순간의 공장 설정으로 실험. 실험은 실행 전 승인 필요.</p>
@@ -120,7 +126,7 @@
     </div>
     <form id="chat-form" class="chat-form">
       <label class="field">질문
-        <textarea id="chat-input" rows="3" placeholder="예: 포토를 2대로 늘리면 생산량이 얼마나 늘어나나요?"></textarea>
+        <textarea id="chat-input" rows="2" placeholder="예: 포토를 2대로 늘리면 생산량이 얼마나 늘어나나요?"></textarea>
       </label>
       <button id="btn-send" class="primary" type="submit">보내기</button>
     </form>

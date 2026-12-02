@@ -162,3 +162,8 @@ def test_model_choice_is_listed_validated_and_used(tmp_path, base, monkeypatch):
     chat = c.post("/api/chat", json={"factory": base, "question": "?", "model": "claude-sonnet-5"}).json()
     done = wait_for(c, chat["id"], "done")
     assert done["model"] == "claude-sonnet-5" and factory.models == ["claude-sonnet-5"]
+
+
+def test_static_files_are_revalidated(tmp_path):
+    # 예전 app.js가 캐시에 남아 새 화면과 섞이지 않게
+    assert client(tmp_path).get("/app.js").headers["cache-control"] == "no-cache"

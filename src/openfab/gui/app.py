@@ -192,6 +192,13 @@ def create_app(
             raise HTTPException(404, "그래프를 찾을 수 없습니다")
         return FileResponse(target)
 
+    @app.middleware("http")
+    async def no_stale_files(request, call_next):
+        # 화면 파일을 고친 뒤 브라우저가 예전 app.js를 새 index.html과 섞어 쓰지 않도록 매번 새로 확인하게 한다
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
     return app
 
