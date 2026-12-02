@@ -1,0 +1,190 @@
+/* Beach-Like — generated from tokens.json */
+:root, [data-theme="light"] {
+  --foam: #f4f7f9; /* 기본 바탕. ink 13.6:1, ink-soft 5.8:1, sky 5.0:1. */
+  --ink: #1b2a38; /* 기본 글씨, 차트 세 번째 계열. foam, sand, near-ocean, sun 위에서 쓴다. sky 위에는 쓰지 않는다(2.7:1). */
+  --ink-soft: #50627a; /* 보조 글씨(출처, 쪽번호, 축 레이블, 캡션). foam(5.8:1), sand(4.9:1) 위만. near-ocean 위에는 쓰지 않는다(4.4:1). */
+  --sky: #2b6cb0; /* 대표색. 표지 바탕, 글머리 기호, 구역 번호, 차트 주 계열, 링크, 포커스 표시. foam 위 글씨 가능(5.0:1). sand 위는 4.3:1이라 슬라이드의 큰 글씨(구역 번호 label 32px)에만. */
+  --on-sky: var(--foam); /* sky(5.0:1)와 far-ocean(8.5:1) 바탕 위 글씨. */
+  --sand: #ede3d1; /* 구역 머리글 바탕, 상자 바탕, 표 머리글 행 바탕. ink 11.5:1, ink-soft 4.9:1. */
+  --near-ocean: #c5ddeb; /* 상자 바탕, 차트 비교 계열. 위 글씨는 ink만(10.4:1). */
+  --far-ocean: #174a7c; /* 차트 보조 계열 전용. sky와 밝기가 비슷해 한 차트에 나란히 쓰지 않는다. foam이나 sand 위 글씨색으로 쓰지 않는다. 위 글씨는 on-sky(8.5:1). */
+  --sun: #f6d86b; /* 형광펜 강조 바탕. 한 아트보드에 한 곳. 위 글씨는 ink(10.4:1). 글씨색으로 쓰지 않는다. */
+  --drift: #c9d3dc; /* 모든 선(표 구분선, 차트 축과 격자, 비교 열 제목 밑줄, 다이어그램 연결선). 2px 실선. */
+}
+:root {
+  --space-1: 8px; /* 목록 단계 사이, 아이콘과 글자 사이. */
+  --space-2: 16px; /* 목록 항목 사이, 표 셀 세로 안쪽 여백. */
+  --space-3: 24px; /* 상자 사이 간격, 표 셀 가로 안쪽 여백, 번호와 항목 사이, numeral과 caption 사이. */
+  --space-4: 32px; /* 상자 안쪽 여백. */
+  --space-5: 48px; /* 제목 영역과 내용 영역 사이, 둘째 단계 들여쓰기, 다이어그램 노드 사이, 쪽번호와 출처의 아래 끝 거리. */
+  --space-6: 96px; /* [슬라이드] 바깥 여백, 두 단 사이. */
+  --space-7: 144px; /* Title과 Section Header의 바깥 여백. */
+  --radius-0: 0px; /* 기본값. 모든 요소. */
+  --radius-1: 1px; /* [화면]의 입력창과 태그에만. */
+  --font-display: 'Gravitas One', Georgia, serif;
+  --font-sans: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --text-display: 400 96px/1.1 var(--font-display); /* 영문 표지 제목 전용. */
+  --text-numeral: 400 160px/1.0 var(--font-display); /* 핵심 수치 하나 전용. 아래에 caption으로 단위, 기준, 출처. */
+  --text-title: 700 64px/1.2 var(--font-sans); /* 슬라이드 제목, 문서 첫 제목, 한글 표지 제목. 주제어로 쓴다. */
+  --text-heading: 700 48px/1.3 var(--font-sans); /* [슬라이드] 인용문. [문서], [화면] 섹션 제목. */
+  --text-subheading: 600 40px/1.3 var(--font-sans); /* 비교 열 제목, 다이어그램 단계 이름, 소제목. */
+  --text-body-lg: 400 32px/1.5 var(--font-sans); /* 슬라이드 본문, 목록, 표 본문, 문서 리드문. */
+  --text-label: 700 32px/1.5 var(--font-sans); /* 목차 번호, 구역 번호, 표 머리글, 화면 버튼 글씨. */
+  --text-caption: 400 24px/1.4 var(--font-sans); /* 출처, 쪽번호, 축 레이블, 데이터 레이블, 단위와 기준. */
+  --text-display-doc: 400 64px/1.1 var(--font-display); /* 영문 표지 제목 전용. */
+  --text-numeral-doc: 400 96px/1.0 var(--font-display); /* 핵심 수치 하나 전용. 아래에 caption으로 단위, 기준, 출처. */
+  --text-title-doc: 700 40px/1.2 var(--font-sans); /* 슬라이드 제목, 문서 첫 제목, 한글 표지 제목. 주제어로 쓴다. */
+  --text-heading-doc: 700 32px/1.3 var(--font-sans); /* [슬라이드] 인용문. [문서], [화면] 섹션 제목. */
+  --text-subheading-doc: 600 24px/1.3 var(--font-sans); /* 비교 열 제목, 다이어그램 단계 이름, 소제목. */
+  --text-body-lg-doc: 400 20px/1.5 var(--font-sans); /* 슬라이드 본문, 목록, 표 본문, 문서 리드문. */
+  --text-body-doc: 400 18px/1.6 var(--font-sans); /* [문서], [화면] 본문. 슬라이드에는 쓰지 않는다. */
+  --text-label-doc: 700 16px/1.5 var(--font-sans); /* 목차 번호, 구역 번호, 표 머리글, 화면 버튼 글씨. */
+  --text-caption-doc: 400 14px/1.4 var(--font-sans); /* 출처, 쪽번호, 축 레이블, 데이터 레이블, 단위와 기준. */
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 96px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.numeral {
+  font-family: var(--font-display);
+  font-size: 160px;
+  line-height: 1.0;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 64px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.heading {
+  font-family: var(--font-sans);
+  font-size: 48px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.subheading {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.display-doc {
+  font-family: var(--font-display);
+  font-size: 64px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.numeral-doc {
+  font-family: var(--font-display);
+  font-size: 96px;
+  line-height: 1.0;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.title-doc {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.heading-doc {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.subheading-doc {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg-doc {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-doc {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label-doc {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.caption-doc {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Gravitas One";
+  src: url("fonts/GravitasOne-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pretendard";
+  src: url("fonts/Pretendard-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pretendard";
+  src: url("fonts/Pretendard-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pretendard";
+  src: url("fonts/Pretendard-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

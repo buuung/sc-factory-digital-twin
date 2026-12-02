@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import time
@@ -87,12 +88,16 @@ def ask_human(prompt: str) -> bool:
 class Toolbox:
     def __init__(
         self,
-        base_config: str | Path = "configs/factory.yaml",
+        base_config: str | Path | dict[str, Any] = "configs/factory.yaml",
         results_dir: str | Path = "results",
         approve: Callable[[str], bool] = ask_human,
     ) -> None:
-        with open(base_config, encoding="utf-8") as f:
-            self.base = yaml.safe_load(f)
+        """base_config는 공장 설정 YAML 경로, 또는 이미 읽은 설정 dict (GUI에서 편집 중인 공장)."""
+        if isinstance(base_config, dict):
+            self.base = copy.deepcopy(base_config)
+        else:
+            with open(base_config, encoding="utf-8") as f:
+                self.base = yaml.safe_load(f)
         self.results_dir = Path(results_dir)
         self.approve = approve
 
