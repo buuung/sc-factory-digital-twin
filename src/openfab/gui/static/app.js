@@ -213,9 +213,9 @@ function endLabel(svg, x, y, lines) {
 
 function station(p, index, counts) {
   const x = stationX(index);
-  // 병목 강조(sky)는 편집 중에만. 재생 중에는 장비 칸이 상태를 보여 주므로 모두 같은 색
-  const isBn = !counts && state.theory && state.theory.bottleneck === p.name;
-  const g = el("g", { class: `station${isBn ? " bottleneck" : ""}`, transform: `translate(${x},${TOP})`, tabindex: 0, role: "button", "aria-label": counts ? `${label(p.name)} 공정` : `${label(p.name)} 공정 속성 열기` });
+  // 편집 중에는 손계산 병목, 결과 화면에서는 그 실행의 병목을 붉게
+  const isBn = p.name === (counts ? Charts.bottleneckOf(state.sim) : state.theory?.bottleneck);
+  const g = el("g", { class: `station${isBn ? " bottleneck" : ""}`, transform: `translate(${x},${TOP})`, tabindex: 0, role: "button", "aria-label": counts ? `${label(p.name)} 공정${isBn ? ", 병목" : ""}` : `${label(p.name)} 공정 속성 열기${isBn ? ", 병목" : ""}` });
   g.dataset.name = p.name;
   if (state.selected === p.name) g.append(el("rect", { class: "node-ring", x: -6, y: -6, width: BOX_W + 12, height: BOX_H + 12 }));
   g.append(el("rect", { class: "node-box", width: BOX_W, height: BOX_H }));
@@ -382,17 +382,17 @@ function enableDrag(g, name, index) {
   });
 }
 
-// 흐름도 아래 한 줄: 손계산으로 본 생산량 상한. 편집 화면의 노란 강조는 여기 한 곳
+// 흐름도 아래 한 줄: 손계산으로 본 생산량 상한. 공정이 상한이면 붉게, 투입이 상한이면 노랗게 강조
 function renderReleaseHint() {
   const t = state.theory, box = $("release-hint");
   if (!t) { box.textContent = ""; return; }
   const bn = `${label(t.bottleneck)}(${fmt(t.max_throughput_per_hour)} Lot/h)`;
-  const mark = (s) => `<mark>${esc(s)}</mark>`;
+  const mark = (s, cls = "") => `<mark class="${cls}">${esc(s)}</mark>`;
   if (t.limited_by === "release") {
     box.innerHTML = `손계산 병목은 ${esc(bn)}. 투입 ${fmt(t.release_per_hour)} Lot/h가 이보다 작아 지금은 ${mark("투입이 생산량 상한")}.`;
   } else {
     const rate = t.release_per_hour === null ? "제한 없는 투입" : `투입 ${fmt(t.release_per_hour)} Lot/h`;
-    box.innerHTML = `손계산 병목은 ${esc(bn)}. ${esc(rate)}가 이보다 커서 ${mark(`${label(t.limited_by)}가 생산량 상한`)}, 그 앞에 대기 누적.`;
+    box.innerHTML = `손계산 병목은 ${esc(bn)}. ${esc(rate)}가 이보다 커서 ${mark(`${label(t.limited_by)}가 생산량 상한`, "bn")}, 그 앞에 대기 누적.`;
   }
 }
 
@@ -705,8 +705,9 @@ function renderResult(prevRun = null, problem = "") {
   const was = (name, pick, d) => (prev?.processes[name] ? `<span class="was">이전 ${fmt(pick(prev.processes[name]), d)}</span>` : "");
   const entries = Object.entries(sim.processes);
   const maxWait = Math.max(...entries.map(([, p]) => p.avg_wait));
+  const bn = Charts.bottleneckOf(sim);
   const rows = entries.map(([name, p]) => `
-    <tr><td class="name" title="${esc(label(name))}">${esc(label(name))}</td><td class="num">${p.machines}${was(name, (q) => q.machines, 0)}</td>
+    <tr${name === bn ? ' class="bn"' : ""}><td class="name" title="${esc(label(name))}">${esc(label(name))}${name === bn ? " (병목)" : ""}</td><td class="num">${p.machines}${was(name, (q) => q.machines, 0)}</td>
     <td class="num">${fmt(p.utilization * 100, 1)}${was(name, (q) => q.utilization * 100, 1)}</td><td class="num">${fmt(p.expected_utilization * 100, 1)}</td>
     <td class="num${p.avg_wait === maxWait && maxWait >= 1 ? " hl" : ""}">${fmt(p.avg_wait, 1)}${was(name, (q) => q.avg_wait, 1)}</td></tr>`).join("");
   const limit = s.limited_by === "release" ? "투입" : label(s.limited_by);
@@ -719,7 +720,7 @@ function renderResult(prevRun = null, problem = "") {
         <span class="stat-value">${num(s.avg_cycle_time)}<small>분</small></span>
         ${prev ? `<span class="caption">${delta(s.avg_cycle_time, prev.summary.avg_cycle_time, 0, "분")}</span>` : ""}</div>
       <div class="stat"><span class="caption">생산량 상한</span>
-        <span class="stat-value name" title="${esc(limit)}">${esc(limit)}</span></div>
+        <span class="stat-value name${s.limited_by === "release" ? "" : " bn-text"}" title="${esc(limit)}">${esc(limit)}</span></div>
     </div>
     <div class="result-table">
       <table>
@@ -758,24 +759,42 @@ async function loadStatus() {
 }
 
 const factoryAtQuestion = new Map(); // 대화 id → 질문한 순간의 공장 설정
+let lastChat = null; // 바로 앞 질문의 id. 다음 질문이 이 대화를 이어 간다
+let answering = false; // 답을 기다리는 동안에는 다음 질문과 새 대화를 막는다
+
+function setAnswering(on) {
+  answering = on;
+  $("btn-send").disabled = on;
+  $("btn-new-chat").disabled = on || !$("messages").querySelector(".msg");
+}
+
+function newChat() {
+  lastChat = null;
+  $("messages").querySelectorAll(":scope > :not(#chat-intro)").forEach((m) => m.remove());
+  $("chat-intro").hidden = false;
+  setAnswering(false);
+  $("chat-input").focus();
+}
 
 async function sendQuestion(question) {
-  if (!question.trim()) return;
+  if (!question.trim() || answering || $("btn-send").disabled) return;
   $("chat-intro").hidden = true; // 대화가 시작되면 안내와 예시는 접어서 메시지 자리를 넓힌다
   addMessage("", `<span class="caption">질문</span><div class="msg-body"><p>${esc(question)}</p></div>`);
   $("chat-input").value = "";
-  $("btn-send").disabled = true;
+  setAnswering(true);
   const bubble = addMessage("pending", `<div class="msg-body"><p>실험 계획 중</p></div>`);
   try {
     const asked = factoryKey();
-    const chat = await api("/api/chat", { factory: state.factory, question, model: $("model-select").value });
+    const chat = await api("/api/chat", { factory: state.factory, question, model: $("model-select").value, previous: lastChat });
+    if (lastChat && !chat.history_turns) bubble.insertAdjacentHTML("beforebegin", `<p class="caption">앞 대화를 이어 갈 수 없어 새 대화로 시작</p>`);
+    lastChat = chat.id;
     factoryAtQuestion.set(chat.id, asked);
     await follow(chat.id, bubble);
   } catch (e) {
     bubble.className = "msg error";
     bubble.innerHTML = `<div class="msg-body"><p>${esc(e.message)}</p></div>`;
   } finally {
-    $("btn-send").disabled = false;
+    setAnswering(false);
   }
 }
 
@@ -827,6 +846,7 @@ function renderApproval(plan) {
     const value = rest.join(":").trim();
     if (key.startsWith("이유")) items.push(["이유", value]);
     else if (key.startsWith("바꿀 값")) items.push(["바꿀 값", value]);
+    else if (key.startsWith("비교할 공장")) items.push(["비교할 공장", value]);
     else if (key.startsWith("seed")) items.push(["실행", `seed ${value.replace(/\s*→\s*/g, ", ")}`]);
   }
   return `<div class="approval">
@@ -843,7 +863,7 @@ function renderAnswer(chat) {
     .map((c) => `<img alt="실험 결과 그래프" src="/api/image?path=${encodeURIComponent(c.result.image)}">`).join("");
   const tools = chat.tool_calls.map((c) => {
     const status = c.result.error ? `오류: ${c.result.error}` : (c.result.status || "완료");
-    const name = c.arguments.name ? ` ${c.arguments.name}` : c.arguments.query ? ` "${c.arguments.query}"` : "";
+    const name = c.arguments.name ? ` ${c.arguments.name}` : c.arguments.query ? ` "${c.arguments.query}"` : c.arguments.names ? ` ${[].concat(c.arguments.names).join(", ")}` : "";
     return `<li><code>${esc(c.tool)}</code>${esc(name)}, ${esc(status)}</li>`;
   }).join("");
   return `<div class="msg-meta"><span class="caption">답변</span><span class="verdict">${esc(names[chat.verdict] || chat.verdict)}</span><span class="caption">${esc(chat.model || "")}</span></div>
@@ -1088,6 +1108,7 @@ async function init() {
   window.addEventListener("resize", positionPop);
   $("canvas-wrap").addEventListener("scroll", positionPop);
   bindChatResize();
+  $("btn-new-chat").addEventListener("click", newChat);
   $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendQuestion($("chat-input").value); });
   $("chat-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat-form").requestSubmit(); }

@@ -171,3 +171,78 @@ def test_model_choice_is_listed_validated_and_used(tmp_path, base, monkeypatch):
 def test_static_files_are_revalidated(tmp_path):
     # 예전 app.js가 캐시에 남아 새 화면과 섞이지 않게
     assert client(tmp_path).get("/app.js").headers["cache-control"] == "no-cache"
+
+
+def test_chat_compares_saved_factories_by_short_name(tmp_path, base):
+    base["release"]["lots"] = 20
+    call = {"names": ["factory", "etch_4"], "seeds": [1, 2], "reason": "비교"}
+    c = client(tmp_path, scripted_model_factory(
+        ([tool_use("compare_factories", call)], "tool_use"),
+        ([text("판정: 답변\n비교했습니다.")], "end_turn"),
+    ))
+    better = yaml.safe_load(yaml.safe_dump(base))
+    better["processes"][0]["machines"] = 2
+    c.post("/api/presets", json={"name": "etch_4", "factory": better})
+    (tmp_path / "configs" / "gui" / "broken.yaml").write_text("processes: [", encoding="utf-8")  # 잘못된 파일은 무시
+
+    chat = c.post("/api/chat", json={"factory": base, "question": "factory랑 etch_4 비교해줘"}).json()
+    assert "factory, gui/etch_4" in wait_for(c, chat["id"], "awaiting_approval")["plan"]
+    saved = tmp_path / "results" / "gui" / factory_id(base) / "saved"
+    assert not saved.exists()  # 승인 전에는 실행 안 됨
+    c.post(f"/api/chat/{chat['id']}/approve", json={"approved": True})
+    result = wait_for(c, chat["id"], "done")["tool_calls"][0]["result"]
+    assert [f["name"] for f in result["factories"]] == ["factory", "gui/etch_4"]
+    assert all(f["throughput_per_hour"] > 0 and "photo.utilization" in f for f in result["factories"])
+    assert (saved / "gui_etch_4" / "results.csv").exists()
+
+
+def test_chat_remembers_previous_turns_until_a_new_conversation(tmp_path, base):
+    seen = []
+
+    def factory(_base, _model=None):
+        def model(messages):
+            seen.append([(m["role"], m["content"]) for m in messages])
+            return SimpleNamespace(content=[text(f"판정: 답변\n답 {len(seen)}")], stop_reason="end_turn")
+
+        return model
+
+    c = client(tmp_path, factory)
+
+    def ask(question, previous=None, config=base):
+        chat = c.post("/api/chat", json={"factory": config, "question": question, "previous": previous}).json()
+        return wait_for(c, chat["id"], "done")
+
+    first = ask("어느 쪽을 비교할까요?")
+    second = ask("1번", first["id"])
+    assert seen[1] == [("user", "어느 쪽을 비교할까요?"), ("assistant", "판정: 답변\n답 1"), ("user", "1번")]
+    assert second["history_turns"] == 1
+
+    changed = {**base, "release": {"lots": 10, "interval": 15}}
+    ask("지금은?", second["id"], changed)
+    assert len(seen[2]) == 5 and "설정이 바뀌었습니다" in seen[2][-1][1] and seen[2][-1][1].endswith("지금은?")
+
+    assert ask("새 질문")["history_turns"] == 0 and len(seen[3]) == 1
+    assert ask("서버를 다시 켠 뒤", "unknown")["history_turns"] == 0  # 모르는 대화면 새로 시작
+
+
+def test_chat_history_skips_failures_and_is_capped(tmp_path, base):
+    from openfab.gui.chat import MAX_HISTORY
+
+    calls = []
+
+    def factory(_base, _model=None):
+        def model(messages):
+            calls.append(len(messages))
+            if len(calls) == 2:
+                raise RuntimeError("끊김")
+            return SimpleNamespace(content=[text("판정: 답변\n답")], stop_reason="end_turn")
+
+        return model
+
+    c = client(tmp_path, factory)
+    previous = None
+    for i in range(MAX_HISTORY + 4):
+        chat = c.post("/api/chat", json={"factory": base, "question": f"q{i}", "previous": previous}).json()
+        previous = wait_for(c, chat["id"], "error" if i == 1 else "done")["id"]
+    assert calls[:4] == [1, 3, 3, 5]  # 실패한 두 번째 질문은 세 번째 질문에 섞이지 않는다
+    assert calls[-1] == 2 * MAX_HISTORY + 1

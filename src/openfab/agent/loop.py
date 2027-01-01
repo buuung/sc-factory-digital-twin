@@ -15,12 +15,12 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from openfab.agent.prompt import VERDICT_ANSWER, VERDICT_UNKNOWN, build_system_prompt
-from openfab.agent.tools import TOOL_SCHEMAS, Toolbox
+from openfab.agent.tools import COMPARE_SCHEMA, TOOL_SCHEMAS, Toolbox
 
 DEFAULT_MODEL = "claude-opus-5-5"
 MAX_TURNS = 12  # 모델을 부르는 횟수 상한. 도구만 계속 부르며 끝나지 않는 경우를 막는다
@@ -62,9 +62,19 @@ class AgentRun:
         }
 
 
-def run_agent(question: str, toolbox: Toolbox, model: Model, max_turns: int = MAX_TURNS) -> AgentRun:
+def run_agent(
+    question: str,
+    toolbox: Toolbox,
+    model: Model,
+    max_turns: int = MAX_TURNS,
+    history: Sequence[tuple[str, str]] = (),
+) -> AgentRun:
+    """history는 이어지는 대화에서 앞서 주고받은 (질문, 답)들. 오래된 것부터."""
     run = AgentRun(question=question)
-    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    messages: list[dict[str, Any]] = []
+    for asked, answered in history:
+        messages += [{"role": "user", "content": asked}, {"role": "assistant", "content": answered}]
+    messages.append({"role": "user", "content": question})
 
     for turn in range(1, max_turns + 1):
         response = model(messages)
@@ -104,7 +114,12 @@ def parse_verdict(answer: str) -> str:
     return "unknown" if match.group(1) == VERDICT_UNKNOWN else "answer"
 
 
-def claude_model(base: dict[str, Any], model: str | None = None, effort: str = "medium") -> Model:
+def claude_model(
+    base: dict[str, Any],
+    model: str | None = None,
+    effort: str = "medium",
+    saved: dict[str, dict[str, Any]] | None = None,
+) -> Model:
     """Claude API를 부르는 모델 함수를 만든다. `uv sync --extra agent`와 API 키가 필요하다."""
     try:
         import anthropic
@@ -116,8 +131,9 @@ def claude_model(base: dict[str, Any], model: str | None = None, effort: str = "
     #   ANTHROPIC_BASE_URL  (선택) Anthropic 대신 학교 게이트웨이 등 다른 주소로 보낼 때
     client = anthropic.Anthropic()
     model = model or os.environ.get("OPENFAB_AGENT_MODEL", DEFAULT_MODEL)
-    system = build_system_prompt(base)
-    request = {"model": model, "max_tokens": 16000, "system": system, "tools": TOOL_SCHEMAS,
+    system = build_system_prompt(base, saved)
+    tools = [*TOOL_SCHEMAS, COMPARE_SCHEMA] if saved else TOOL_SCHEMAS
+    request = {"model": model, "max_tokens": 16000, "system": system, "tools": tools,
                "output_config": {"effort": effort}}
     via_gateway = bool(os.environ.get("ANTHROPIC_BASE_URL"))
 

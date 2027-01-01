@@ -81,15 +81,13 @@
 
     <!-- 실행 결과 -->
     <section id="result-block" class="block" aria-labelledby="result-title" hidden>
-      <div class="block-head">
-        <h2 id="result-title">실행 결과</h2>
+      <div class="compare-bar">
         <label class="inline">비교 대상<select id="compare-select"></select></label>
+        <p id="compare-note" class="lead" hidden></p>
       </div>
-      <p id="compare-note" class="lead" hidden></p>
-      <div id="result" class="result"></div>
       <figure class="chart">
         <figcaption><h3>공정별 소요시간</h3>
-          <span class="legend caption"><span><i class="key key-wait"></i>평균 대기</span><span><i class="key key-work"></i>평균 처리</span><span class="when-compare"><i class="key key-prev"></i>얇은 막대는 이전</span></span>
+          <span class="legend caption"><span><i class="key key-wait"></i>평균 대기</span><span><i class="key key-work"></i>평균 처리</span><span><i class="key key-bn"></i>붉은 이름은 병목</span><span class="when-compare"><i class="key key-prev"></i>옅은 막대는 이전</span></span>
         </figcaption>
         <div id="chart-breakdown"></div>
       </figure>
@@ -111,6 +109,8 @@
         <div id="chart-machines"></div>
         <input id="range-slider" type="range" min="0" max="0" step="1" value="0" aria-label="보이는 구간 이동">
       </figure>
+      <h2 id="result-title">실행 결과</h2>
+      <div id="result" class="result"></div>
     </section>
 
     <!-- 편집 화면: 공장 전체 설정 -->
@@ -143,6 +143,7 @@
     <div class="chat-head">
       <h2 id="chat-title">채팅</h2>
       <span class="caption">이 공장에 질문</span>
+      <button id="btn-new-chat" type="button" class="link" title="앞 대화를 잊고 처음부터 질문" disabled>새 대화</button>
     </div>
     <div class="chat-model">
       <label class="inline" for="model-select">모델</label>

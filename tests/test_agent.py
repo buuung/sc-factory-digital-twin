@@ -153,3 +153,21 @@ def test_system_prompt_is_built_from_config():
     with open("configs/factory.yaml", encoding="utf-8") as f:
         prompt = build_system_prompt(yaml.safe_load(f))
     assert "photo: 장비 1대" in prompt and "판정: 모른다" in prompt
+
+
+def test_saved_factories_are_described_and_compared(tmp_path):
+    with open("configs/factory.yaml", encoding="utf-8") as f:
+        base = yaml.safe_load(f)
+    base["release"]["lots"] = 5
+    saved = {"factory": base, "gui/etch_4": base}
+    assert "저장한 공장 설정" not in build_system_prompt(base)
+    assert "gui/etch_4: photo 1대 21분" in build_system_prompt(base, saved)
+
+    toolbox = Toolbox(base, tmp_path, approve=lambda plan: True, saved=saved)
+    done = toolbox.call("compare_factories", {"names": ["현재 공장", "etch_4"], "seeds": [1], "reason": "r"})
+    assert [f["name"] for f in done["factories"]] == ["현재 공장", "gui/etch_4"]
+    assert "etch_9" in toolbox.call("compare_factories", {"names": ["factory", "etch_9"], "reason": "r"})["error"]
+    assert "2개" in toolbox.call("compare_factories", {"names": ["etch_4", "gui/etch_4"], "reason": "r"})["error"]
+    assert toolbox.search_results("etch_4")["experiments"] == []
+    without = Toolbox(base, tmp_path, approve=lambda plan: True)
+    assert "없는 도구" in without.call("compare_factories", {"names": ["a", "b"], "reason": "r"})["error"]

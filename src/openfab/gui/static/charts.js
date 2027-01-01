@@ -29,6 +29,12 @@ const Charts = (() => {
   }
 
   // 0부터 max까지 1·2·5 단위의 눈금. 간격이 count개를 넘지 않는다
+  // 그 실행의 병목: 생산량을 막는 공정. 투입이 모자란 실행이면 가동률이 가장 높은 공정
+  function bottleneckOf(sim) {
+    const s = sim.summary;
+    return s.limited_by && s.limited_by !== "release" ? s.limited_by : s.bottleneck;
+  }
+
   function niceTicks(max, count, integer = false) {
     if (!(max > 0)) return [0];
     const raw = max / count;
@@ -88,7 +94,7 @@ const Charts = (() => {
 
   function rowName(svg, name, y, suffix = "") {
     const full = view.label(name);
-    const t = node("text", { class: "c-name", x: 0, y, "dominant-baseline": "central" }, fit(full, LEFT - 16 - (suffix ? 20 : 0)) + suffix);
+    const t = node("text", { class: nameClass(name), x: 0, y, "dominant-baseline": "central" }, fit(full, LEFT - 16 - (suffix ? 20 : 0)) + suffix);
     t.append(node("title", {}, full + suffix));
     svg.append(t);
   }
@@ -115,28 +121,41 @@ const Charts = (() => {
   }
   function hideTip() { document.getElementById("chart-tip").hidden = true; }
 
+  const nameClass = (name) => (name === bottleneckOf(view.sim) ? "c-name c-bn" : "c-name");
+
+  // 공정마다 세로 막대 하나: 아래가 처리, 위가 대기. 비교할 때는 왼쪽에 이전 실행을 옅게 세운다
   function drawBreakdown() {
     const rows = timeBreakdown(view.sim);
     const before = Object.fromEntries((view.prev ? timeBreakdown(view.prev) : []).map((r) => [r.name, r]));
-    const ROW = view.prev ? 34 : 24, BAR = 14, THIN = 6;
-    const { svg, width } = surface("chart-breakdown", rows.length * ROW, "공정별 평균 대기 시간과 처리 시간");
+    const TOP = 22, PLOT = 150, AXIS_W = 52, base = TOP + PLOT;
+    const { svg, width } = surface("chart-breakdown", base + 26, "공정별 평균 대기 시간과 처리 시간");
     const max = Math.max(...[...rows, ...rows.map((r) => before[r.name]).filter(Boolean)].map((r) => r.wait + r.work)) || 1;
-    const scale = (width - LEFT - RIGHT) / max;
+    const scale = PLOT / max;
+    for (const t of niceTicks(max, 4)) {
+      const y = base - t * scale;
+      svg.append(node("line", { class: "c-grid", x1: AXIS_W, x2: width, y1: y, y2: y }));
+      svg.append(node("text", { class: "c-axis", x: AXIS_W - 8, y, "text-anchor": "end", "dominant-baseline": "central" }, t.toLocaleString("ko-KR")));
+    }
+    const band = (width - AXIS_W) / rows.length;
+    const full = Math.min(96, band * 0.72);
     rows.forEach((r, i) => {
       const old = before[r.name];
-      const y = i * ROW + (ROW - BAR - (old ? THIN + 2 : 0)) / 2, mid = y + BAR / 2;
-      const wait = r.wait * scale, work = r.work * scale;
-      const gap = wait >= 1 ? 2 : 0; // 두 칸 사이 바탕색 틈
+      const left = AXIS_W + i * band, mid = left + band / 2;
+      const w = old ? full * 0.62 : full, x = mid + full / 2 - w;
       const g = node("g", { class: "c-bar", tabindex: 0, role: "img", "aria-label": `${view.label(r.name)} 대기 ${fixed(r.wait)}, 처리 ${fixed(r.work)}${old ? `, 이전 대기 ${fixed(old.wait)}, 이전 처리 ${fixed(old.work)}` : ""}` });
-      g.append(node("rect", { class: "c-hit", x: 0, y: i * ROW, width, height: ROW }));
-      if (wait >= 1) g.append(node("rect", { class: "c-wait", x: LEFT, y, width: wait, height: BAR }));
-      g.append(node("rect", { class: "c-work", x: LEFT + wait + gap, y, width: Math.max(0, work - gap), height: BAR }));
-      g.append(node("text", { class: "c-value", x: LEFT + wait + work + 8, y: mid, "dominant-baseline": "central" }, minutes(r.wait + r.work)));
-      if (old) { // 이전 실행은 아래에 얇고 옅은 막대로
-        const w = old.wait * scale;
-        g.append(node("rect", { class: "c-wait c-prev", x: LEFT, y: y + BAR + 2, width: w, height: THIN }));
-        g.append(node("rect", { class: "c-work c-prev", x: LEFT + w, y: y + BAR + 2, width: old.work * scale, height: THIN }));
-      }
+      g.append(node("rect", { class: "c-hit", x: left, y: 0, width: band, height: base + 26 }));
+      const column = (v, cx, cw, cls) => {
+        const work = v.work * scale, wait = v.wait * scale;
+        const gap = wait >= 3 && work >= 1 ? 2 : 0; // 두 칸 사이 바탕색 틈
+        g.append(node("rect", { class: `c-work${cls}`, x: cx, y: base - work, width: cw, height: work }));
+        if (wait >= 1) g.append(node("rect", { class: `c-wait${cls}`, x: cx, y: base - work - wait, width: cw, height: wait - gap }));
+      };
+      if (old) column(old, mid - full / 2, full - w - 2, " c-prev");
+      column(r, x, w, "");
+      g.append(node("text", { class: "c-value", x: x + w / 2, y: base - (r.wait + r.work) * scale - 8, "text-anchor": "middle" }, minutes(r.wait + r.work)));
+      const name = node("text", { class: nameClass(r.name), x: mid, y: base + 18, "text-anchor": "middle" }, fit(view.label(r.name), band - 8));
+      name.append(node("title", {}, view.label(r.name)));
+      g.append(name);
       const show = (e) => tip(e, view.label(r.name), [
         [fixed(r.wait), "평균 대기"], [fixed(r.work), "평균 처리"],
         ...(old ? [[fixed(old.wait), "이전 평균 대기"], [fixed(old.work), "이전 평균 처리"]] : []),
@@ -146,7 +165,6 @@ const Charts = (() => {
       g.addEventListener("pointerleave", hideTip);
       g.addEventListener("blur", hideTip);
       svg.append(g);
-      rowName(g, r.name, mid);
     });
   }
 
@@ -215,7 +233,7 @@ const Charts = (() => {
       if (old[i]) svg.append(node("path", { class: "c-line-prev", d: line(old[i], view.prev.makespan) }));
       svg.append(node("path", { class: "c-line", d }));
       const full = view.label(name);
-      const t = node("text", { class: "c-name", x: 0, y: base - PLOT / 2, "dominant-baseline": "central" }, fit(full, LEFT - 44));
+      const t = node("text", { class: nameClass(name), x: 0, y: base - PLOT / 2, "dominant-baseline": "central" }, fit(full, LEFT - 44));
       t.append(node("title", {}, full));
       svg.append(t);
       svg.append(node("text", { class: "c-value", x: width - RIGHT + 8, y: base - PLOT / 2, "dominant-baseline": "central" }, `최대 ${peaks[i]}${was(oldPeaks[i])}`));
@@ -432,7 +450,7 @@ const Charts = (() => {
     else setRange(t - range.size / 2, range.size);
   }
 
-  return { render, setTime, fit, timeBreakdown, queueSteps, niceTicks, busyShare };
+  return { render, setTime, fit, timeBreakdown, queueSteps, niceTicks, busyShare, bottleneckOf };
 })();
 
 if (typeof module !== "undefined") module.exports = Charts;
