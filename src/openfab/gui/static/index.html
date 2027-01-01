@@ -62,6 +62,7 @@
       </div>
       <p id="release-hint" class="lead"></p>
 
+      <p id="crowd-hint" class="caption" hidden></p>
       <div id="playbar" class="playbar" hidden>
         <button id="btn-play" type="button" class="icon" aria-label="재생">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path id="play-icon" d="M7 4 L19 12 L7 20 Z"></path></svg>
@@ -87,17 +88,17 @@
       </div>
       <figure class="chart">
         <figcaption><h3>공정별 소요시간</h3>
-          <span class="legend caption"><span><i class="key key-wait"></i>평균 대기</span><span><i class="key key-work"></i>평균 처리</span><span><i class="key key-bn"></i>붉은 이름은 병목</span><span class="when-compare"><i class="key key-prev"></i>옅은 막대는 이전</span></span>
+          <span class="legend caption"><span><i class="key key-wait"></i>평균 대기</span><span><i class="key key-work"></i>평균 처리</span><span class="when-compare"><i class="key key-prev"></i><span id="key-prev-bar"></span></span></span>
         </figcaption>
         <div id="chart-breakdown"></div>
       </figure>
       <figure class="chart">
-        <figcaption><h3>공정별 대기 Lot 수</h3><span class="legend caption"><span class="when-compare"><i class="key-line"></i>이전</span><span><i class="key key-band"></i>아래에서 보는 구간</span><span>눌러서 그 시점으로 이동</span></span></figcaption>
+        <figcaption><h3>공정별 대기 Lot 수</h3><span class="legend caption"><span class="when-compare"><i class="key-line"></i><span id="key-prev-line"></span></span><span><i class="key key-band"></i>아래에서 보는 구간</span><span>눌러서 그 시점으로 이동</span></span></figcaption>
         <div id="chart-queue"></div>
       </figure>
       <figure class="chart">
         <figcaption><h3>장비별 가동 구간</h3>
-          <span class="legend caption"><span><i class="key key-work"></i><span id="machines-key">처리 중</span></span><span>오른쪽은 전체 가동률</span></span>
+          <span class="legend caption"><span><i class="key key-work"></i><span id="machines-key">처리 중</span></span><span>오른쪽은 전체 가동률</span><span id="key-prev-value" class="when-compare"></span></span>
         </figcaption>
         <div class="range-tools">
           <button id="zoom-out" type="button" class="link">축소</button>

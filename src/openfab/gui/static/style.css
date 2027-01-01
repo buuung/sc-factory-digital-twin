@@ -1,6 +1,6 @@
 /* OpenFab 화면. 색·간격·글꼴은 Beach-Like 디자인 시스템(tokens.css)의 토큰만 쓴다.
-   그림자, 그라데이션, 둥근 모서리를 쓰지 않는다. 채팅 영역의 진한 테두리와 병목을 나타내는 붉은색만 팀 결정으로 넣은 예외다. */
-:root { --bottleneck: #b23a2e; } /* 병목 공정 전용. 다른 뜻으로 쓰지 않는다 */
+   그림자, 그라데이션, 둥근 모서리를 쓰지 않는다. 채팅 영역의 진한 테두리와 대기가 많이 쌓인 공정의 붉은색만 팀 결정으로 넣은 예외다. */
+:root { --crowded: #b23a2e; } /* 재생 중 대기가 많이 쌓인 공정 전용. 다른 뜻으로 쓰지 않는다 */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--foam); color: var(--ink); }
@@ -74,12 +74,11 @@ button.icon { width: 48px; height: 48px; background: var(--sky); color: var(--on
 .canvas-wrap { overflow-x: auto; }
 #canvas { display: block; max-width: 100%; height: auto; user-select: none; } /* 넓으면 비율 그대로 줄이고, 너무 작아지면(app.js의 min-width) 옆으로 스크롤 */
 #canvas .node-box { fill: var(--sand); }
-#canvas .bottleneck .node-box { fill: var(--bottleneck); }
+#canvas .bottleneck .node-box { fill: var(--sky); }
 #canvas .node-text { fill: var(--ink); }
-#canvas .bottleneck .node-text { fill: var(--foam); }
-/* 재생 중에는 장비 칸 색이 보여야 해서 상자를 채우지 않고 테두리와 이름만 붉게 */
-#canvas.viewing .bottleneck .node-box { fill: var(--sand); stroke: var(--bottleneck); stroke-width: 4; }
-#canvas.viewing .bottleneck .node-text { fill: var(--bottleneck); }
+#canvas .bottleneck .node-text { fill: var(--on-sky); }
+/* 장비 칸 색이 보여야 해서 상자를 채우지 않고 테두리와 글씨만 붉게 */
+#canvas .crowded .node-box { stroke: var(--crowded); stroke-width: 4; }
 #canvas .node-name { font: var(--text-subheading-doc); }
 #canvas .node-sub { font: var(--text-body-doc); }
 #canvas .node-ring { fill: none; stroke: var(--sky); stroke-width: 4; }
@@ -95,10 +94,10 @@ button.icon { width: 48px; height: 48px; background: var(--sky); color: var(--on
 #canvas .flow { stroke: var(--drift); stroke-width: 2; fill: none; }
 #canvas .end-label { font: var(--text-caption-doc); fill: var(--ink-soft); }
 #canvas .queue { font: var(--text-label-doc); fill: var(--ink); }
+#canvas .crowded .node-text, #canvas .crowded .queue { fill: var(--crowded); }
 #canvas .m-busy { fill: var(--sky); }
 #canvas .m-idle { fill: none; stroke: var(--ink-soft); stroke-width: 2; }
 .lead mark { background: var(--sun); color: var(--ink); padding: 0 var(--space-1); }
-.lead mark.bn { background: var(--bottleneck); color: var(--foam); }
 
 /* 재생 막대: 타임라인 모양 */
 .playbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -140,8 +139,6 @@ th { font: var(--text-label-doc); text-align: left; padding: var(--space-2) var(
 td { padding: var(--space-2) var(--space-3); border-bottom: 2px solid var(--drift); }
 th.num, td.num { text-align: right; }
 td.hl { background: var(--sun); }
-.bn-text, tr.bn td:first-child { color: var(--bottleneck); font-weight: 700; }
-tr.bn td:first-child { box-shadow: inset 4px 0 0 var(--bottleneck); }
 
 /* 결과 그래프: sky = 처리, ink = 대기 */
 .chart { margin: var(--space-1) 0 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
@@ -177,8 +174,6 @@ td.hl .was { color: var(--ink); }
 .range-hint { margin-left: auto; }
 .c-grid { stroke: var(--drift); stroke-width: 1; }
 .c-name, .c-value { font: var(--text-caption-doc); fill: var(--ink); }
-.c-name.c-bn { fill: var(--bottleneck); font-weight: 700; }
-.key-bn { background: var(--bottleneck); }
 .c-axis { font: var(--text-caption-doc); fill: var(--ink-soft); }
 .c-hover { stroke: var(--ink-soft); stroke-width: 1; }
 .c-head { stroke: var(--ink); stroke-width: 2; }
