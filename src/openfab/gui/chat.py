@@ -105,10 +105,26 @@ class ChatManager:
 
 
 def _short(result: dict[str, Any]) -> dict[str, Any]:
-    """화면에 보낼 도구 결과. 실험 결과 표는 길어서 조건 수만 남긴다."""
+    """화면에 보낼 도구 결과. 실험은 조건과 대표 지표만 남긴다 (화면에서 골라 공장에 적용하는 데 쓴다)."""
     out = {k: v for k, v in result.items() if k not in ("experiments", "conditions")}
     if "experiments" in result:
         out["experiments"] = [
-            {"name": e["name"], "conditions": len(e.get("conditions", []))} for e in result["experiments"]
+            {
+                "name": e["name"],
+                "conditions": [
+                    {
+                        "condition": {k: _typed(v, e["vary"][k]) for k, v in c["condition"].items()},
+                        "throughput_per_hour": c["throughput_per_hour"],
+                        "avg_cycle_time": c["avg_cycle_time"],
+                    }
+                    for c in e.get("conditions", [])
+                ],
+            }
+            for e in result["experiments"]
         ]
     return out
+
+
+def _typed(text: str, values: list[Any]) -> Any:
+    """결과표(CSV)에서 읽은 글자를 조건표에 적힌 원래 값(숫자 등)으로 되돌린다."""
+    return next((v for v in values if str(v) == text), text)
