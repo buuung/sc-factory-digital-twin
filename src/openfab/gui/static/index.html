@@ -27,13 +27,31 @@
     </header>
     <p id="validity" class="status" role="status"></p>
 
+    <!-- 화면 전환과 실행: 조작(편집)과 보기(결과)를 섞지 않는다 -->
+    <div class="viewbar">
+      <div class="views" role="group" aria-label="화면 전환">
+        <button id="view-edit" type="button" aria-pressed="true">편집</button>
+        <button id="view-result" type="button" aria-pressed="false" disabled title="시뮬레이션을 실행하면 열림">결과</button>
+      </div>
+      <div class="row">
+        <label class="inline">seed<input id="f-seed" type="number" value="1" step="1" class="short"></label>
+        <button id="btn-run" type="button" class="primary">시뮬레이션 실행</button>
+      </div>
+    </div>
+    <p id="stale" class="lead stale" hidden>설정이 바뀜. 아래는 바꾸기 전 공장의 결과라 다시 실행 필요.</p>
+
     <!-- 공정 흐름 -->
     <section class="block flow-block" aria-labelledby="flow-title">
       <div class="block-head">
         <h2 id="flow-title">공정 흐름</h2>
-        <p class="caption" id="flow-hint">상자를 끌어서 순서 변경, 눌러서 속성 수정</p>
+        <div id="edit-tools" class="row">
+          <button id="btn-add" type="button" class="link" aria-haspopup="menu">공정 추가</button>
+          <button id="btn-undo" type="button" class="link" title="Ctrl+Z" disabled>되돌리기</button>
+          <button id="btn-redo" type="button" class="link" title="Ctrl+Y" disabled>다시 하기</button>
+        </div>
       </div>
-      <div id="canvas-wrap" class="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="공정 흐름도"></svg></div>
+      <div id="canvas-wrap" class="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="공정 흐름도"></svg></div>
+      <p class="caption" id="flow-hint">상자를 누르면 속성 수정, 끌면 순서 변경, 우클릭하면 메뉴. +를 누르면 그 자리에 공정 추가</p>
       <!-- 공정 속성: 상자를 누르면 그 아래에 뜨는 창 (작업 영역 안에만 떠서 채팅을 가리지 않음) -->
       <div id="props-pop" class="pop" role="dialog" aria-labelledby="props-title" hidden>
         <div class="pop-head">
@@ -59,48 +77,63 @@
           <option value="300">300분/초</option>
         </select>
       </div>
-      <p id="stale" class="caption stale" hidden>설정이 바뀌어 아래 결과는 이전 설정 기준. 다시 실행 필요.</p>
     </section>
 
     <!-- 실행 결과 -->
     <section id="result-block" class="block" aria-labelledby="result-title" hidden>
-      <h2 id="result-title">실행 결과</h2>
+      <div class="block-head">
+        <h2 id="result-title">실행 결과</h2>
+        <label class="inline">비교 대상<select id="compare-select"></select></label>
+      </div>
+      <p id="compare-note" class="lead" hidden></p>
       <div id="result" class="result"></div>
+      <figure class="chart">
+        <figcaption><h3>공정별 소요시간</h3>
+          <span class="legend caption"><span><i class="key key-wait"></i>평균 대기</span><span><i class="key key-work"></i>평균 처리</span><span class="when-compare"><i class="key key-prev"></i>얇은 막대는 이전</span></span>
+        </figcaption>
+        <div id="chart-breakdown"></div>
+      </figure>
+      <figure class="chart">
+        <figcaption><h3>공정별 대기 Lot 수</h3><span class="legend caption"><span class="when-compare"><i class="key-line"></i>이전</span><span><i class="key key-band"></i>아래에서 보는 구간</span><span>눌러서 그 시점으로 이동</span></span></figcaption>
+        <div id="chart-queue"></div>
+      </figure>
+      <figure class="chart">
+        <figcaption><h3>장비별 가동 구간</h3>
+          <span class="legend caption"><span><i class="key key-work"></i><span id="machines-key">처리 중</span></span><span>오른쪽은 전체 가동률</span></span>
+        </figcaption>
+        <div class="range-tools">
+          <button id="zoom-out" type="button" class="link">축소</button>
+          <button id="zoom-in" type="button" class="link">확대</button>
+          <button id="zoom-all" type="button" class="link">전체 보기</button>
+          <span id="range-label" class="caption"></span>
+          <span class="caption range-hint">끌어서 이동, Ctrl+휠로 확대</span>
+        </div>
+        <div id="chart-machines"></div>
+        <input id="range-slider" type="range" min="0" max="0" step="1" value="0" aria-label="보이는 구간 이동">
+      </figure>
     </section>
 
-    <!-- 공정 추가 -->
-    <section class="block" aria-labelledby="add-title">
-      <h2 id="add-title">공정 추가</h2>
-      <div id="palette" class="palette"></div>
+    <!-- 편집 화면: 공장 전체 설정 -->
+    <section id="edit-block" class="block" aria-labelledby="release-title">
+      <h2 id="release-title">투입과 무작위</h2>
+      <div class="grid4">
+        <label class="field">Lot 수<input id="f-lots" type="number" min="1" step="1"></label>
+        <label class="field">투입 간격(분)<input id="f-interval" type="number" min="0" step="0.5"></label>
+        <label class="field">처리시간 분포
+          <select id="f-ptdist">
+            <option value="triangular">삼각분포</option>
+            <option value="exponential">지수분포</option>
+            <option value="fixed">고정</option>
+          </select>
+        </label>
+        <label class="field">투입 간격 분포
+          <select id="f-ardist">
+            <option value="fixed">고정</option>
+            <option value="exponential">지수분포</option>
+          </select>
+        </label>
+      </div>
     </section>
-
-    <!-- 선택한 공정과 공장 전체 설정 -->
-    <div class="two">
-      <section class="block" aria-labelledby="release-title">
-        <h2 id="release-title">투입과 무작위</h2>
-        <div class="grid2">
-          <label class="field">Lot 수<input id="f-lots" type="number" min="1" step="1"></label>
-          <label class="field">투입 간격(분)<input id="f-interval" type="number" min="0" step="0.5"></label>
-          <label class="field">처리시간 분포
-            <select id="f-ptdist">
-              <option value="triangular">삼각분포</option>
-              <option value="exponential">지수분포</option>
-              <option value="fixed">고정</option>
-            </select>
-          </label>
-          <label class="field">투입 간격 분포
-            <select id="f-ardist">
-              <option value="fixed">고정</option>
-              <option value="exponential">지수분포</option>
-            </select>
-          </label>
-        </div>
-        <div class="row">
-          <label class="inline">seed<input id="f-seed" type="number" value="1" step="1" class="short"></label>
-          <button id="btn-run" type="button" class="primary">시뮬레이션 실행</button>
-        </div>
-      </section>
-    </div>
   </main>
 
   <!-- 채팅 -->
@@ -132,6 +165,11 @@
     </form>
   </aside>
 </div>
+<div id="menu" class="menu" role="menu" hidden></div>
+<div id="chart-tip" class="chart-tip caption" role="status" hidden></div>
+<script src="menu.js"></script>
+<script src="charts.js"></script>
+<script src="compare.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

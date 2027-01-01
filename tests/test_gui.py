@@ -113,6 +113,10 @@ def test_chat_waits_for_approval_then_answers(tmp_path, base):
     assert c.post(f"/api/chat/{chat['id']}/approve", json={"approved": True}).status_code == 200
     done = wait_for(c, chat["id"], "done")
     assert done["verdict"] == "answer" and done["tool_calls"][0]["result"]["status"] == "done"
+    # 화면에서 골라 적용할 수 있게 조건은 원래 자료형으로, 대표 지표와 함께 온다
+    conditions = done["tool_calls"][0]["result"]["experiments"][0]["conditions"]
+    assert [x["condition"] for x in conditions] == [{"processes.photo.machines": 1}, {"processes.photo.machines": 2}]
+    assert all(x["throughput_per_hour"] > 0 and x["avg_cycle_time"] > 0 for x in conditions)
     # 공장 설정마다 결과 폴더가 따로 생긴다
     assert (tmp_path / "results" / "gui" / factory_id(base) / "photo2" / "results.csv").exists()
     assert c.post(f"/api/chat/{chat['id']}/approve", json={"approved": True}).status_code == 409

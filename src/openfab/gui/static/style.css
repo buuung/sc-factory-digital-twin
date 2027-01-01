@@ -42,7 +42,7 @@ button.icon { width: 48px; height: 48px; background: var(--sky); color: var(--on
   max-width: 1440px; margin: 0 auto; padding: var(--space-5);
   display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-start;
 }
-.work { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.work { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
 .head-title { display: flex; flex-direction: column; gap: var(--space-1); }
 .brand { font: var(--text-label-doc); color: var(--ink-soft); }
@@ -51,12 +51,27 @@ button.icon { width: 48px; height: 48px; background: var(--sky); color: var(--on
 .status.bad { color: var(--ink); font-weight: 700; }
 .block { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .block-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
-.two { display: flex; flex-wrap: wrap; gap: var(--space-5); }
-.two > .block { flex: 1 1 320px; }
+.grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-2) var(--space-3); }
+.grid4 input, .grid4 select { width: 100%; min-width: 0; }
+
+/* 화면 전환: 고른 쪽 아래에 굵은 선 */
+.viewbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-3); border-bottom: 2px solid var(--drift); }
+.viewbar .row { padding-bottom: var(--space-2); }
+.views { display: flex; gap: var(--space-4); }
+.views button { background: transparent; padding: 0 0 var(--space-1); color: var(--ink-soft); font: var(--text-subheading-doc); border-bottom: 4px solid transparent; margin-bottom: -2px; }
+.views button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--sky); }
+
+/* 커서 메뉴 */
+.menu { position: fixed; z-index: 20; min-width: 224px; max-height: calc(100vh - 16px); overflow-y: auto; background: var(--foam); border: 2px solid var(--ink); padding: var(--space-1) 0; }
+.menu button { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 40px; padding: 0 var(--space-2); background: transparent; text-align: left; font: var(--text-body-doc); font-size: 16px; }
+.menu button:hover:not(:disabled), .menu button:focus { background: var(--sand); outline: none; }
+.menu-hint { font: var(--text-caption-doc); color: var(--ink-soft); }
+.menu-heading { padding: var(--space-1) var(--space-2); font: var(--text-caption-doc); color: var(--ink-soft); }
+.menu hr { border: 0; border-top: 2px solid var(--drift); margin: var(--space-1) 0; }
 
 /* 공정 흐름도 (SVG) */
 .canvas-wrap { overflow-x: auto; }
-#canvas { display: block; max-width: 100%; height: auto; user-select: none; touch-action: none; } /* 넓으면 비율 그대로 줄여서 한눈에 */
+#canvas { display: block; max-width: 100%; height: auto; user-select: none; } /* 넓으면 비율 그대로 줄이고, 너무 작아지면(app.js의 min-width) 옆으로 스크롤 */
 #canvas .node-box { fill: var(--sand); }
 #canvas .bottleneck .node-box { fill: var(--sky); }
 #canvas .node-text { fill: var(--ink); }
@@ -64,7 +79,14 @@ button.icon { width: 48px; height: 48px; background: var(--sky); color: var(--on
 #canvas .node-name { font: var(--text-subheading-doc); }
 #canvas .node-sub { font: var(--text-body-doc); }
 #canvas .node-ring { fill: none; stroke: var(--sky); stroke-width: 4; }
-#canvas .station { cursor: grab; }
+#canvas .station { cursor: grab; touch-action: none; }
+#canvas.viewing .station { cursor: default; touch-action: auto; }
+#canvas .insert { cursor: pointer; }
+#canvas .insert rect { fill: transparent; }
+#canvas .insert .plus-box { fill: var(--foam); stroke: var(--sky); stroke-width: 2; }
+#canvas .insert path { stroke: var(--sky); stroke-width: 2; }
+#canvas .insert:hover .plus-box, #canvas .insert:focus-visible .plus-box { fill: var(--sky); }
+#canvas .insert:hover path, #canvas .insert:focus-visible path { stroke: var(--on-sky); }
 #canvas .station.dragging { cursor: grabbing; }
 #canvas .flow { stroke: var(--drift); stroke-width: 2; fill: none; }
 #canvas .end-label { font: var(--text-caption-doc); fill: var(--ink-soft); }
@@ -83,13 +105,28 @@ input[type="range"]::-moz-range-track { height: 2px; background: var(--drift); }
 input[type="range"]::-moz-range-progress { height: 2px; background: var(--sky); }
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; background: var(--sky); border: 0; border-radius: 0; }
 input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; background: var(--sky); border: 0; border-radius: 0; }
-.stale { color: var(--ink); }
+.stale { color: var(--ink); font-weight: 700; }
 
 /* 결과 */
-.result { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-start; }
-.result-key { flex: 0 1 260px; display: flex; flex-direction: column; gap: var(--space-3); }
-.numeral { font: var(--text-numeral-doc); color: var(--sky); }
-.result-table { flex: 1 1 400px; min-width: 0; overflow-x: auto; }
+/* 한눈에 보이도록 토큰의 문서용 크기보다 작게 쓴다 */
+#result-block { gap: var(--space-2); }
+#result-block h2, .flow-block h2 { font-size: 20px; }
+#result-block h3 { font-size: 16px; }
+#result-block .lead { font-size: 15px; }
+#result-block select, .playbar select { height: 36px; padding: 0 var(--space-1); font-size: 15px; }
+.playbar button.icon { width: 36px; height: 36px; min-height: 36px; }
+.result { display: flex; flex-direction: column; gap: var(--space-2); }
+.result-key { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-5); }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.numeral, .stat-value { font-size: 32px; line-height: 40px; }
+.numeral { font-family: var(--font-display); color: var(--sky); }
+.stat-value { font-weight: 600; font-size: 24px; }
+.stat small { margin-left: 4px; font: var(--text-caption-doc); color: var(--ink-soft); }
+.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-table { min-width: 0; overflow-x: auto; }
+.result-table table { font-size: 15px; line-height: 1.4; }
+.result-table th { font-size: 14px; white-space: nowrap; }
+.result-table th, .result-table td { padding: 6px 12px; border-bottom-width: 1px; }
 table { width: 100%; border-collapse: collapse; font: var(--text-body-doc); }
 thead tr { background: var(--sand); }
 th { font: var(--text-label-doc); text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 2px solid var(--drift); }
@@ -97,9 +134,50 @@ td { padding: var(--space-2) var(--space-3); border-bottom: 2px solid var(--drif
 th.num, td.num { text-align: right; }
 td.hl { background: var(--sun); }
 
-/* 공정 추가, 속성 */
-.palette { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
-.palette button { padding: 0; background: transparent; color: var(--sky); }
+/* 결과 그래프: sky = 처리, ink = 대기 */
+.chart { margin: var(--space-1) 0 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.chart figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.chart > div { min-width: 0; overflow-x: auto; }
+.chart svg { display: block; }
+.legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.legend > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.key { width: 12px; height: 12px; }
+.key-wait { background: var(--ink); }
+.key-work { background: var(--sky); }
+.c-wait { fill: var(--ink); }
+.c-work { fill: var(--sky); }
+.c-area { fill: var(--ink); opacity: .1; }
+.c-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.c-prev { opacity: .45; }
+.c-line-prev { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.key-prev { height: 6px; background: var(--ink); opacity: .45; }
+.key-line { width: 20px; border-top: 2px dashed var(--ink-soft); }
+#result-block:not(.comparing) .when-compare { display: none; }
+.was { display: block; font: var(--text-caption-doc); color: var(--ink-soft); }
+td.hl .was { color: var(--ink); }
+.apply { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.apply select { width: 100%; min-width: 0; }
+.c-band { fill: var(--near-ocean); opacity: .6; }
+.key-band { background: var(--near-ocean); }
+.c-block { stroke: var(--foam); stroke-width: 1; } /* 이어서 처리한 Lot끼리 구분 */
+.c-bin { shape-rendering: crispEdges; }
+.c-pan { cursor: grab; touch-action: pan-y; }
+.c-pan:active { cursor: grabbing; }
+.range-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
+.range-tools button { min-height: 32px; padding: 0; }
+.range-hint { margin-left: auto; }
+.c-grid { stroke: var(--drift); stroke-width: 1; }
+.c-name, .c-value { font: var(--text-caption-doc); fill: var(--ink); }
+.c-axis { font: var(--text-caption-doc); fill: var(--ink-soft); }
+.c-hover { stroke: var(--ink-soft); stroke-width: 1; }
+.c-head { stroke: var(--ink); stroke-width: 2; }
+.c-hit { fill: transparent; }
+.c-seek { cursor: pointer; touch-action: pan-y; }
+.c-bar:hover .c-hit, .c-bar:focus-visible .c-hit { fill: var(--sand); }
+.c-bar:focus-visible { outline-offset: -4px; }
+.chart-tip { position: fixed; z-index: 10; pointer-events: none; background: var(--sand); color: var(--ink); padding: var(--space-1) var(--space-2); }
+
+/* 공정 속성 */
 .range3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .props { display: flex; flex-direction: column; gap: var(--space-3); }
 fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -169,5 +247,7 @@ details.tools ul { margin: var(--space-1) 0 0; padding-left: var(--space-3); }
 @media (max-width: 640px) {
   .page { padding: var(--space-2); gap: var(--space-4); }
   .grid2 { grid-template-columns: 1fr; }
-  .numeral { font-size: 64px; }
+  .result-table th, .result-table td { padding: 6px 4px; }
+  .result-table th { font-size: 12px; }
+  .result-table .name { max-width: 84px; }
 }
