@@ -211,11 +211,14 @@ function endLabel(svg, x, y, lines) {
   });
 }
 
+const CROWDED = 5; // 재생 중 대기 Lot이 이 수 이상인 공정을 붉게 표시한다
+
 function station(p, index, counts) {
   const x = stationX(index);
-  // 편집 중에는 손계산 병목, 결과 화면에서는 그 실행의 병목을 붉게
-  const isBn = p.name === (counts ? Charts.bottleneckOf(state.sim) : state.theory?.bottleneck);
-  const g = el("g", { class: `station${isBn ? " bottleneck" : ""}`, transform: `translate(${x},${TOP})`, tabindex: 0, role: "button", "aria-label": counts ? `${label(p.name)} 공정${isBn ? ", 병목" : ""}` : `${label(p.name)} 공정 속성 열기${isBn ? ", 병목" : ""}` });
+  // 편집 중에는 손계산 병목을 파랗게, 재생 중에는 그 시점에 줄이 길게 늘어선 공정을 붉게
+  const isBn = !counts && state.theory?.bottleneck === p.name;
+  const crowded = Boolean(counts) && (counts.queue[p.name] || 0) >= CROWDED;
+  const g = el("g", { class: `station${isBn ? " bottleneck" : ""}${crowded ? " crowded" : ""}`, transform: `translate(${x},${TOP})`, tabindex: 0, role: "button", "aria-label": counts ? `${label(p.name)} 공정${crowded ? ", 대기 많음" : ""}` : `${label(p.name)} 공정 속성 열기` });
   g.dataset.name = p.name;
   if (state.selected === p.name) g.append(el("rect", { class: "node-ring", x: -6, y: -6, width: BOX_W + 12, height: BOX_H + 12 }));
   g.append(el("rect", { class: "node-box", width: BOX_W, height: BOX_H }));
@@ -337,7 +340,8 @@ function renderView() {
   $("view-result").setAttribute("aria-pressed", String(result));
   $("view-result").disabled = !state.sim;
   for (const id of ["edit-tools", "flow-hint", "release-hint", "edit-block"]) $(id).hidden = result;
-  for (const id of ["playbar", "result-block"]) $(id).hidden = !result;
+  $("crowd-hint").textContent = `대기가 ${CROWDED}개 이상인 공정은 붉게 표시`;
+  for (const id of ["playbar", "crowd-hint", "result-block"]) $(id).hidden = !result;
   $("stale").hidden = !result || simIsCurrent();
   $("btn-undo").disabled = !state.undo.length;
   $("btn-redo").disabled = !state.redo.length;
@@ -382,17 +386,17 @@ function enableDrag(g, name, index) {
   });
 }
 
-// 흐름도 아래 한 줄: 손계산으로 본 생산량 상한. 공정이 상한이면 붉게, 투입이 상한이면 노랗게 강조
+// 흐름도 아래 한 줄: 손계산으로 본 생산량 상한. 편집 화면의 노란 강조는 여기 한 곳
 function renderReleaseHint() {
   const t = state.theory, box = $("release-hint");
   if (!t) { box.textContent = ""; return; }
   const bn = `${label(t.bottleneck)}(${fmt(t.max_throughput_per_hour)} Lot/h)`;
-  const mark = (s, cls = "") => `<mark class="${cls}">${esc(s)}</mark>`;
+  const mark = (s) => `<mark>${esc(s)}</mark>`;
   if (t.limited_by === "release") {
     box.innerHTML = `손계산 병목은 ${esc(bn)}. 투입 ${fmt(t.release_per_hour)} Lot/h가 이보다 작아 지금은 ${mark("투입이 생산량 상한")}.`;
   } else {
     const rate = t.release_per_hour === null ? "제한 없는 투입" : `투입 ${fmt(t.release_per_hour)} Lot/h`;
-    box.innerHTML = `손계산 병목은 ${esc(bn)}. ${esc(rate)}가 이보다 커서 ${mark(`${label(t.limited_by)}가 생산량 상한`, "bn")}, 그 앞에 대기 누적.`;
+    box.innerHTML = `손계산 병목은 ${esc(bn)}. ${esc(rate)}가 이보다 커서 ${mark(`${label(t.limited_by)}가 생산량 상한`)}, 그 앞에 대기 누적.`;
   }
 }
 
@@ -531,13 +535,13 @@ async function compareRun() {
   if (String(state.compare).startsWith(PRESET)) { // 저장한 설정은 지금 결과와 같은 seed로 계산
     const name = state.compare.slice(PRESET.length);
     const factory = await api(`/api/presets/${name}`);
-    return { name: `저장한 설정 ${name}`, factory, seed, sim: await simulate(factory, seed) };
+    return { name: `저장한 설정 ${name}`, short: name.replace(/^gui\//, ""), factory, seed, sim: await simulate(factory, seed) };
   }
   const others = state.runs.slice(0, -1);
   const run = others.find((r) => r.id === state.compare) || others[others.length - 1];
   if (!run) return null;
   run.sim ||= await simulate(run.factory, run.seed); // 새로고침 전의 실행은 같은 설정과 seed로 다시 계산
-  return { ...run, name: `${run.id}번 실행` };
+  return { ...run, name: `${run.id}번 실행`, short: `${run.id}번 실행` };
 }
 
 // 비교 대상까지 준비해서 결과를 그린다. 그사이 다른 요청이 오면 나중 것만 그린다
@@ -682,11 +686,11 @@ function renderCompareSelect() {
   select.value = String(state.compare);
 }
 
-// 이전 값과의 차이. 예: "이전 2.78, +0.55 (+20%)"
+// 비교 대상과의 차이. 예: "비교 2.78, +0.55 (+20%)"
 function delta(now, before, d, unit = "") {
   const diff = now - before, sign = diff > 0 ? "+" : "";
   const rate = before ? ` (${sign}${fmt(diff / before * 100, 0)}%)` : "";
-  return `이전 ${fmt(before, d)}${unit}, ${sign}${fmt(diff, d)}${unit}${rate}`;
+  return `비교 ${fmt(before, d)}${unit}, ${sign}${fmt(diff, d)}${unit}${rate}`;
 }
 
 function renderResult(prevRun = null, problem = "") {
@@ -699,15 +703,18 @@ function renderResult(prevRun = null, problem = "") {
   $("compare-note").hidden = !prev && !problem;
   $("compare-note").textContent = problem;
   if (prev) {
+    // 범례에는 "이전" 대신 고른 비교 대상의 이름을 쓴다
+    $("key-prev-bar").textContent = `옅은 막대는 ${prevRun.short}`;
+    $("key-prev-line").textContent = `점선은 ${prevRun.short}`;
+    $("key-prev-value").textContent = `괄호의 비교는 ${prevRun.short}`;
     const diff = Compare.changes(prevRun, state.runs[state.runs.length - 1], label);
     $("compare-note").textContent = `비교 대상: ${prevRun.name}. ${diff.length ? `바뀐 설정: ${diff.join(", ")}` : "바뀐 설정 없음"}`;
   }
-  const was = (name, pick, d) => (prev?.processes[name] ? `<span class="was">이전 ${fmt(pick(prev.processes[name]), d)}</span>` : "");
+  const was = (name, pick, d) => (prev?.processes[name] ? `<span class="was">비교 ${fmt(pick(prev.processes[name]), d)}</span>` : "");
   const entries = Object.entries(sim.processes);
   const maxWait = Math.max(...entries.map(([, p]) => p.avg_wait));
-  const bn = Charts.bottleneckOf(sim);
   const rows = entries.map(([name, p]) => `
-    <tr${name === bn ? ' class="bn"' : ""}><td class="name" title="${esc(label(name))}">${esc(label(name))}${name === bn ? " (병목)" : ""}</td><td class="num">${p.machines}${was(name, (q) => q.machines, 0)}</td>
+    <tr><td class="name" title="${esc(label(name))}">${esc(label(name))}</td><td class="num">${p.machines}${was(name, (q) => q.machines, 0)}</td>
     <td class="num">${fmt(p.utilization * 100, 1)}${was(name, (q) => q.utilization * 100, 1)}</td><td class="num">${fmt(p.expected_utilization * 100, 1)}</td>
     <td class="num${p.avg_wait === maxWait && maxWait >= 1 ? " hl" : ""}">${fmt(p.avg_wait, 1)}${was(name, (q) => q.avg_wait, 1)}</td></tr>`).join("");
   const limit = s.limited_by === "release" ? "투입" : label(s.limited_by);
@@ -720,7 +727,7 @@ function renderResult(prevRun = null, problem = "") {
         <span class="stat-value">${num(s.avg_cycle_time)}<small>분</small></span>
         ${prev ? `<span class="caption">${delta(s.avg_cycle_time, prev.summary.avg_cycle_time, 0, "분")}</span>` : ""}</div>
       <div class="stat"><span class="caption">생산량 상한</span>
-        <span class="stat-value name${s.limited_by === "release" ? "" : " bn-text"}" title="${esc(limit)}">${esc(limit)}</span></div>
+        <span class="stat-value name" title="${esc(limit)}">${esc(limit)}</span></div>
     </div>
     <div class="result-table">
       <table>

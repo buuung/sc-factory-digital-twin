@@ -86,14 +86,3 @@ def test_apply_condition_changes_a_copy_and_rejects_missing_process():
 def test_busy_share_is_the_busy_fraction_of_each_bin():
     assert run_js("c.busyShare(data, 0, 40, 4)", [[0, 10], [10, 15], [25, 40]]) == [1, 0.5, 0.5, 1]
     assert run_js("c.busyShare(data, 20, 40, 2)", [[0, 25], [38, 90]]) == [0.5, 0.2]
-
-
-@pytest.mark.parametrize(
-    "summary, expected",
-    [
-        ({"limited_by": "inspection", "bottleneck": "etch"}, "inspection"),
-        ({"limited_by": "release", "bottleneck": "photo"}, "photo"),  # 투입이 모자라면 가장 바쁜 공정
-    ],
-)
-def test_bottleneck_is_the_process_that_limits_throughput(summary, expected):
-    assert run_js("c.bottleneckOf(data)", {"summary": summary}) == expected

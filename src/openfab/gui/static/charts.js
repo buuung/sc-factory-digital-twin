@@ -29,12 +29,6 @@ const Charts = (() => {
   }
 
   // 0부터 max까지 1·2·5 단위의 눈금. 간격이 count개를 넘지 않는다
-  // 그 실행의 병목: 생산량을 막는 공정. 투입이 모자란 실행이면 가동률이 가장 높은 공정
-  function bottleneckOf(sim) {
-    const s = sim.summary;
-    return s.limited_by && s.limited_by !== "release" ? s.limited_by : s.bottleneck;
-  }
-
   function niceTicks(max, count, integer = false) {
     if (!(max > 0)) return [0];
     const raw = max / count;
@@ -58,9 +52,9 @@ const Charts = (() => {
   // ---------- 그리기 ----------
   const NS = "http://www.w3.org/2000/svg";
   const LEFT = 112, AXIS = 28; // 이름 자리, 시간축 자리(px). 두 시간 그래프가 같이 쓴다
-  let RIGHT = 72; // 오른쪽 값 자리. 비교할 때는 이전 값까지 쓰도록 넓힌다
+  let RIGHT = 72; // 오른쪽 값 자리. 비교할 때는 비교 값까지 쓰도록 넓힌다
   const MAX_MACHINES = 8; // 흐름도와 같은 상한
-  let view = null; // { sim, prev, label, onSeek, time }. prev는 비교할 이전 실행(없으면 null)
+  let view = null; // { sim, prev, label, onSeek, time }. prev는 비교 대상 실행(없으면 null)
   let span = 1; // 시간축 길이(분). 비교할 때는 둘 중 긴 쪽
   let heads = []; // 재생 시점 세로선
   let toX = () => LEFT;
@@ -94,7 +88,7 @@ const Charts = (() => {
 
   function rowName(svg, name, y, suffix = "") {
     const full = view.label(name);
-    const t = node("text", { class: nameClass(name), x: 0, y, "dominant-baseline": "central" }, fit(full, LEFT - 16 - (suffix ? 20 : 0)) + suffix);
+    const t = node("text", { class: "c-name", x: 0, y, "dominant-baseline": "central" }, fit(full, LEFT - 16 - (suffix ? 20 : 0)) + suffix);
     t.append(node("title", {}, full + suffix));
     svg.append(t);
   }
@@ -121,9 +115,7 @@ const Charts = (() => {
   }
   function hideTip() { document.getElementById("chart-tip").hidden = true; }
 
-  const nameClass = (name) => (name === bottleneckOf(view.sim) ? "c-name c-bn" : "c-name");
-
-  // 공정마다 세로 막대 하나: 아래가 처리, 위가 대기. 비교할 때는 왼쪽에 이전 실행을 옅게 세운다
+  // 공정마다 세로 막대 하나: 아래가 처리, 위가 대기. 비교할 때는 왼쪽에 비교 대상을 옅게 세운다
   function drawBreakdown() {
     const rows = timeBreakdown(view.sim);
     const before = Object.fromEntries((view.prev ? timeBreakdown(view.prev) : []).map((r) => [r.name, r]));
@@ -142,7 +134,7 @@ const Charts = (() => {
       const old = before[r.name];
       const left = AXIS_W + i * band, mid = left + band / 2;
       const w = old ? full * 0.62 : full, x = mid + full / 2 - w;
-      const g = node("g", { class: "c-bar", tabindex: 0, role: "img", "aria-label": `${view.label(r.name)} 대기 ${fixed(r.wait)}, 처리 ${fixed(r.work)}${old ? `, 이전 대기 ${fixed(old.wait)}, 이전 처리 ${fixed(old.work)}` : ""}` });
+      const g = node("g", { class: "c-bar", tabindex: 0, role: "img", "aria-label": `${view.label(r.name)} 대기 ${fixed(r.wait)}, 처리 ${fixed(r.work)}${old ? `, 비교 대기 ${fixed(old.wait)}, 비교 처리 ${fixed(old.work)}` : ""}` });
       g.append(node("rect", { class: "c-hit", x: left, y: 0, width: band, height: base + 26 }));
       const column = (v, cx, cw, cls) => {
         const work = v.work * scale, wait = v.wait * scale;
@@ -153,12 +145,12 @@ const Charts = (() => {
       if (old) column(old, mid - full / 2, full - w - 2, " c-prev");
       column(r, x, w, "");
       g.append(node("text", { class: "c-value", x: x + w / 2, y: base - (r.wait + r.work) * scale - 8, "text-anchor": "middle" }, minutes(r.wait + r.work)));
-      const name = node("text", { class: nameClass(r.name), x: mid, y: base + 18, "text-anchor": "middle" }, fit(view.label(r.name), band - 8));
+      const name = node("text", { class: "c-name", x: mid, y: base + 18, "text-anchor": "middle" }, fit(view.label(r.name), band - 8));
       name.append(node("title", {}, view.label(r.name)));
       g.append(name);
       const show = (e) => tip(e, view.label(r.name), [
         [fixed(r.wait), "평균 대기"], [fixed(r.work), "평균 처리"],
-        ...(old ? [[fixed(old.wait), "이전 평균 대기"], [fixed(old.work), "이전 평균 처리"]] : []),
+        ...(old ? [[fixed(old.wait), "비교 평균 대기"], [fixed(old.work), "비교 평균 처리"]] : []),
       ]);
       g.addEventListener("pointermove", show);
       g.addEventListener("focus", show);
@@ -233,21 +225,21 @@ const Charts = (() => {
       if (old[i]) svg.append(node("path", { class: "c-line-prev", d: line(old[i], view.prev.makespan) }));
       svg.append(node("path", { class: "c-line", d }));
       const full = view.label(name);
-      const t = node("text", { class: nameClass(name), x: 0, y: base - PLOT / 2, "dominant-baseline": "central" }, fit(full, LEFT - 44));
+      const t = node("text", { class: "c-name", x: 0, y: base - PLOT / 2, "dominant-baseline": "central" }, fit(full, LEFT - 44));
       t.append(node("title", {}, full));
       svg.append(t);
       svg.append(node("text", { class: "c-value", x: width - RIGHT + 8, y: base - PLOT / 2, "dominant-baseline": "central" }, `최대 ${peaks[i]}${was(oldPeaks[i])}`));
     });
     timeLayer(svg, width, bottom, (t) => ({
       title: minutes(t),
-      rows: names.map((name, i) => [`${series[i][last(series[i], t)][1]}개`, `${view.label(name)}${old[i] ? ` (이전 ${old[i][last(old[i], t)][1]}개)` : ""}`]),
+      rows: names.map((name, i) => [`${series[i][last(series[i], t)][1]}개`, `${view.label(name)}${old[i] ? ` (비교 ${old[i][last(old[i], t)][1]}개)` : ""}`]),
     }));
   }
 
   const usage = (sim, name, machine) =>
     (sim.busyIndex[name]?.[machine] || []).reduce((sum, [s, e]) => sum + e - s, 0) / (sim.makespan || 1);
-  // 오른쪽 값 뒤에 붙는 이전 값. 좁은 화면에서는 자리가 없어 뺀다
-  const was = (value) => (value === null || RIGHT < 100 ? "" : ` (이전 ${value})`);
+  // 오른쪽 값 뒤에 붙는 비교 값. 좁은 화면에서는 자리가 없어 뺀다
+  const was = (value) => (value === null || RIGHT < 100 ? "" : ` (비교 ${value})`);
 
   // ---------- 장비별 가동 구간: 시간의 일부만 크게 본다 ----------
   const MIN_RANGE = 60, FIRST_RANGE = 480; // 가장 크게 확대한 범위, 처음 보여 줄 범위(분)
@@ -450,7 +442,7 @@ const Charts = (() => {
     else setRange(t - range.size / 2, range.size);
   }
 
-  return { render, setTime, fit, timeBreakdown, queueSteps, niceTicks, busyShare, bottleneckOf };
+  return { render, setTime, fit, timeBreakdown, queueSteps, niceTicks, busyShare };
 })();
 
 if (typeof module !== "undefined") module.exports = Charts;
