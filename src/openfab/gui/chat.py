@@ -20,6 +20,8 @@ from openfab.agent.loop import Model, run_agent
 from openfab.agent.tools import Toolbox
 
 APPROVAL_TIMEOUT = 30 * 60  # 30분 동안 답이 없으면 거절로 본다
+MAX_HISTORY = 8  # 이어지는 대화에서 모델에게 다시 보내는 앞 질문·답 수 (길어질수록 비용이 늘어서 제한)
+FACTORY_CHANGED = "(앞 대화 뒤에 기준 공장 설정이 바뀌었습니다. 앞 답의 숫자는 바뀌기 전 공장의 결과입니다.)\n"
 
 
 @dataclass
@@ -33,6 +35,8 @@ class ChatSession:
     verdict: str = ""
     error: str = ""
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    base: dict[str, Any] = field(default_factory=dict)  # 질문한 순간의 공장 설정
+    history: list[tuple[str, str]] = field(default_factory=list)  # 이 질문보다 앞선 (질문, 답)
     created: float = field(default_factory=time.time)
     _decision: bool = False
     _decided: threading.Event = field(default_factory=threading.Event)
@@ -69,6 +73,7 @@ class ChatSession:
                 "verdict": self.verdict,
                 "error": self.error,
                 "tool_calls": list(self.tool_calls),
+                "history_turns": len(self.history),
             }
 
 
@@ -78,20 +83,45 @@ class ChatManager:
         self.sessions: dict[str, ChatSession] = {}
 
     def start(
-        self, question: str, base: dict[str, Any], results_dir: Path, model: str | None = None
+        self,
+        question: str,
+        base: dict[str, Any],
+        results_dir: Path,
+        model: str | None = None,
+        saved: dict[str, dict[str, Any]] | None = None,
+        previous: str | None = None,
     ) -> ChatSession:
-        session = ChatSession(question, model=model)
+        """previous는 바로 앞 질문의 id. 주면 그 대화를 이어 간다. 모르는 id면 새 대화로 시작한다."""
+        session = ChatSession(question, model=model, base=base, history=self._history(previous))
+        changed = bool(session.history) and self.sessions[previous].base != base
         self.sessions[session.id] = session
-        threading.Thread(target=self._run, args=(session, base, results_dir), daemon=True).start()
+        threading.Thread(target=self._run, args=(session, base, results_dir, saved, changed), daemon=True).start()
         return session
+
+    def _history(self, previous: str | None) -> list[tuple[str, str]]:
+        before = self.sessions.get(previous) if previous else None
+        if before is None:
+            return []
+        turns = list(before.history)
+        if before.status == "done":  # 오류로 끝난 질문은 답이 없어 뺀다
+            turns.append((before.question, before.answer))
+        return turns[-MAX_HISTORY:]
 
     def get(self, chat_id: str) -> ChatSession | None:
         return self.sessions.get(chat_id)
 
-    def _run(self, session: ChatSession, base: dict[str, Any], results_dir: Path) -> None:
+    def _run(
+        self,
+        session: ChatSession,
+        base: dict[str, Any],
+        results_dir: Path,
+        saved: dict[str, dict[str, Any]] | None,
+        factory_changed: bool,
+    ) -> None:
         try:
-            toolbox = Toolbox(base, results_dir, approve=session.approve)
-            run = run_agent(session.question, toolbox, self.model_factory(base, session.model))
+            toolbox = Toolbox(base, results_dir, approve=session.approve, saved=saved)
+            question = (FACTORY_CHANGED if factory_changed else "") + session.question
+            run = run_agent(question, toolbox, self.model_factory(base, session.model), history=session.history)
             with session._lock:
                 session.answer = run.answer or f"(답을 끝내지 못했습니다: {run.stop_reason})"
                 session.verdict = run.verdict

@@ -54,6 +54,7 @@ class SavePresetRequest(FactoryRequest):
 class ChatRequest(FactoryRequest):
     question: str
     model: str | None = None  # 화면에서 고른 모델. 없으면 기본값
+    previous: str | None = None  # 이어서 묻는 경우 바로 앞 질문의 id
 
 
 class ApproveRequest(BaseModel):
@@ -71,7 +72,9 @@ def create_app(
     if model_factory is None:
         from openfab.agent.loop import claude_model
 
-        model_factory = claude_model
+        def model_factory(base: dict[str, Any], model: str | None) -> Model:
+            return claude_model(base, model, saved=_saved_factories(configs_dir))
+
     chats = ChatManager(model_factory)
     app = FastAPI(title="OpenFab")
 
@@ -123,9 +126,7 @@ def create_app(
 
     @app.get("/api/presets")
     def presets() -> list[str]:
-        names = [p.relative_to(configs_dir).as_posix()[:-5] for p in sorted(configs_dir.glob("*.yaml"))]
-        names += [f"gui/{p.stem}" for p in sorted((configs_dir / "gui").glob("*.yaml"))]
-        return names
+        return _preset_names(configs_dir)
 
     @app.get("/api/presets/{name:path}")
     def preset(name: str) -> dict[str, Any]:
@@ -171,7 +172,10 @@ def create_app(
         # 공장 설정마다 결과 폴더를 따로 쓴다. 그래야 Agent가 다른 공장의 실험 결과를 가져다 쓰지 않는다
         folder = results_dir / "gui" / factory_id(request.factory)
         model = request.model or default_model()
-        return chats.start(request.question.strip(), copy.deepcopy(request.factory), folder, model).snapshot()
+        saved = _saved_factories(configs_dir)
+        return chats.start(
+            request.question.strip(), copy.deepcopy(request.factory), folder, model, saved, request.previous
+        ).snapshot()
 
     @app.get("/api/chat/{chat_id}")
     def chat(chat_id: str) -> dict[str, Any]:
@@ -244,6 +248,25 @@ def _preset_path(configs_dir: Path, name: str) -> Path:
     if not (parts == [parts[0]] or (len(parts) == 2 and parts[0] == "gui")) or not NAME.fullmatch(parts[-1]):
         raise HTTPException(400, f"잘못된 설정 이름입니다: {name}")
     return configs_dir.joinpath(*parts).with_suffix(".yaml")
+
+
+def _preset_names(configs_dir: Path) -> list[str]:
+    names = [p.stem for p in sorted(configs_dir.glob("*.yaml"))]
+    return names + [f"gui/{p.stem}" for p in sorted((configs_dir / "gui").glob("*.yaml"))]
+
+
+def _saved_factories(configs_dir: Path) -> dict[str, dict[str, Any]]:
+    """Agent가 이름으로 비교할 수 있는 공장 설정들. 읽을 수 없거나 잘못된 파일은 뺀다."""
+    saved = {}
+    for name in _preset_names(configs_dir):
+        try:
+            with open(configs_dir / f"{name}.yaml", encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+            factory_from_dict(copy.deepcopy(data))
+        except Exception:  # noqa: BLE001 - 파일 하나가 잘못됐다고 채팅 전체가 막히면 안 된다
+            continue
+        saved[name] = data
+    return saved
 
 
 def _session(chats: ChatManager, chat_id: str):

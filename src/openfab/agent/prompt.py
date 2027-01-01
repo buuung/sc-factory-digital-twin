@@ -41,8 +41,11 @@ RULES = f"""\
 """
 
 
-def build_system_prompt(base: dict[str, Any]) -> str:
-    """규칙 + 기준 공장 설정. 공장 숫자는 설정 파일에서 읽어 넣으므로 설정이 바뀌어도 맞는다."""
+def build_system_prompt(base: dict[str, Any], saved: dict[str, dict[str, Any]] | None = None) -> str:
+    """규칙 + 기준 공장 설정. 공장 숫자는 설정 파일에서 읽어 넣으므로 설정이 바뀌어도 맞는다.
+
+    saved(저장한 공장 설정들)를 주면 이름과 내용도 알려 준다.
+    """
     processes = "\n".join(
         f"  {i}. {p['name']}: 장비 {p['machines']}대, Lot 1개 평균 처리시간 {p['process_time']}분"
         for i, p in enumerate(base["processes"], start=1)
@@ -58,4 +61,18 @@ def build_system_prompt(base: dict[str, Any]) -> str:
 - 실험에서 바꿀 수 있는 값: {', '.join(VARY_KEYS)}
 - 측정값: 시간당 생산량, 평균 사이클타임, 공정별 평균 대기시간·가동률. 시간 단위는 분입니다.
 """
-    return RULES + "\n" + model
+    return RULES + "\n" + model + (_saved_section(saved) if saved else "")
+
+
+def _saved_section(saved: dict[str, dict[str, Any]]) -> str:
+    lines = []
+    for name, factory in saved.items():
+        processes = ", ".join(f"{p['name']} {p['machines']}대 {p['process_time']}분" for p in factory["processes"])
+        release = factory.get("release", {})
+        lines.append(f"- {name}: {processes} / Lot {release.get('lots')}개, {release.get('interval')}분 간격")
+    return f"""
+저장한 공장 설정
+- 사용자가 이름으로 저장해 둔 공장입니다. gui/는 생략하고 부르기도 합니다(gui/etch_4를 etch_4로).
+- 이 이름들이 나오는 비교 질문은 compare_factories로 실험합니다. 위의 기준 설정은 "현재 공장"이라고 부릅니다.
+- 여러 값이 한꺼번에 다르면 차이를 모두 밝히고, 어느 값 하나의 효과라고 단정하지 않습니다.
+""" + "\n".join(lines) + "\n"
